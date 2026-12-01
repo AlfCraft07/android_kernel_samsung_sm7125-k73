@@ -132,6 +132,24 @@ jobs:
             qcom/sm7125-samsung-gta4xlvewifi.dtb \
             modules 2>&1 | tee build.log
           ccache -s
+          python3 -c '
+          import os, struct, sys
+          img_path = "out/arch/arm64/boot/Image"
+          gz_path = "out/arch/arm64/boot/Image.gz"
+          with open(img_path, "rb") as f:
+              hdr = f.read(64)
+          text_off, image_size = struct.unpack_from("<QQ", hdr, 8)
+          magic = hdr[0x38:0x3c]
+          raw_sz = os.path.getsize(img_path)
+          gz_sz = os.path.getsize(gz_path)
+          abl_max = 0x0520c000  # 82.05 MiB (efi_1.efi:0x22ee0)
+          ci_max = 0x05000000   # 80.00 MiB safe ceiling
+          print(f"ARM64 Image: magic={magic} raw={raw_sz/1048576:.2f} MiB gz={gz_sz/1048576:.2f} MiB hdr->image_size=0x{image_size:x} ({image_size/1048576:.2f} MiB)")
+          print(f"Samsung ABL limit: 0x{abl_max:x} ({abl_max/1048576:.2f} MiB), headroom={(abl_max-image_size)/1048576:.2f} MiB")
+          if magic != b"ARMd" or image_size > ci_max:
+              print("ERROR: Kernel hdr->image_size exceeds Samsung ABL runtime limit!", file=sys.stderr)
+              sys.exit(1)
+          '
 
       - name: Stage Artifacts & AnyKernel3 ZIP
         run: |
