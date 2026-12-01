@@ -147,5 +147,4 @@ obj-y += \
 	asoc/msm-pcm-voip-v2.o \
 	asoc/msm-qti-pp-config.o \
 	asoc/platform_init.o \
-	asoc/msm-common.o \
 	asoc/kona.o
