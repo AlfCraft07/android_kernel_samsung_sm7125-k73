@@ -51,4 +51,10 @@
 #define CONFIG_TAS25XX_CALIB_VAL_BIG 1
 #define CONFIG_PLATFORM_QCOM 1
 
+/* Linux 7.0+ ASoC helper renames (only expanded at call sites in audio-kernel) */
+#define snd_soc_component_get_dapm(c)		snd_soc_component_to_dapm(c)
+#define snd_soc_component_get_bias_level(c)	snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(c))
+#define snd_soc_kcontrol_component(k)		((struct snd_soc_component *)snd_kcontrol_chip(k))
+#define snd_soc_dapm_kcontrol_widget(k)		snd_soc_dapm_kcontrol_to_widget(k)
+
 #endif /* _P613_AUDIO_AUTOCONF_H */

@@ -7838,6 +7838,17 @@ static void msm_i2s_auxpcm_deinit(void)
 	}
 }
 
+static void kona_card_change_online_state(struct snd_soc_card *card, int online)
+{
+	char *envp[2];
+
+	if (!card || !card->snd_card || !card->snd_card->ctl_dev)
+		return;
+	envp[0] = online ? "STATE=ONLINE" : "STATE=OFFLINE";
+	envp[1] = NULL;
+	kobject_uevent_env(&card->snd_card->ctl_dev->kobj, KOBJ_CHANGE, envp);
+}
+
 static int kona_ssr_enable(struct device *dev, void *data)
 {
 	struct platform_device *pdev = to_platform_device(dev);
@@ -7855,7 +7866,7 @@ static int kona_ssr_enable(struct device *dev, void *data)
 		dev_dbg(dev, "%s: TODO \n", __func__);
 	}
 
-	snd_soc_card_change_online_state(card, 1);
+	kona_card_change_online_state(card, 1);
 	dev_dbg(dev, "%s: setting snd_card to ONLINE\n", __func__);
 
 err:
@@ -7873,7 +7884,7 @@ static void kona_ssr_disable(struct device *dev, void *data)
 	}
 
 	dev_dbg(dev, "%s: setting snd_card to OFFLINE\n", __func__);
-	snd_soc_card_change_online_state(card, 0);
+	kona_card_change_online_state(card, 0);
 
 	if (!strcmp(card->name, "kona-stub-snd-card")) {
 		/* TODO */
