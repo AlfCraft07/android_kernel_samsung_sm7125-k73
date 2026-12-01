@@ -1084,6 +1084,9 @@
 
 				qcom,msm-mbhc-hphl-swh = <1>;
 				qcom,msm-mbhc-gnd-swh = <1>;
+				qcom,msm-mbhc-hs-mic-max-threshold-mv = <9999>;
+				qcom,msm-mbhc-hs-mic-min-threshold-mv = <640>;
+				qcom,msm-mbhc-gnd-det = <0>;
 
 				asoc-platform = <&pcm0>, <&pcm1>, <&pcm2>, <&voip>, <&voice>,
 						<&loopback>, <&compress>, <&hostless>,

@@ -131,7 +131,11 @@ enum {
 #define TOPOLOGY_SPECIFIC_CHANNEL_INFO
 #define MSM_SPKR_PROT_SPV3
 #define MSM_SPKR_PROT_SPV4
-#define MSM_CMA_MEM_ALLOC
+/*
+ * Stock 4.14 vendor libacdbloader.so is built without MSM_CMA_MEM_ALLOC
+ * (sizeof(struct audio_cal_basic) == 32, cal_info starts at +0x20).
+ */
+/* #define MSM_CMA_MEM_ALLOC */
 
 enum {
 	VERSION_0_0,

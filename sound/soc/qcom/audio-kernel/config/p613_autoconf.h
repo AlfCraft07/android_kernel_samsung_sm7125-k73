@@ -39,7 +39,7 @@
 #define CONFIG_SND_SOC_KONA 1
 #define CONFIG_SND_EVENT 1
 #define CONFIG_DIGITAL_CDC_RSC_MGR 1
-#define CONFIG_TDM_DISABLE 1
+/* Keep TDM/MI2S routing controls enabled (mmul2_mixer_controls QUIN_MI2S_TX) */
 #define CONFIG_AUXPCM_DISABLE 1
 
 /* TI TAS2562 SmartAmp (dual stereo on QUIN_MI2S_RX / VI-feedback on QUIN_MI2S_TX) */
