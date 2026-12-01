@@ -83,11 +83,7 @@ static int tas25xx_get_efs_data(uint32_t *data, uint8_t rdc_temp_l_r)
 	loff_t pos = 0;
 	char calib_data[MAX_STRING] = {0};
 	uint32_t data_flt[2];
-	mm_segment_t fs;
 	int ret = 0;
-
-	fs = get_fs();
-	set_fs(get_ds());
 
 	if (rdc_temp_l_r == TEMP_L)
 		memcpy(fname, TAS25XX_EFS_TEMP_DATA_L,
@@ -105,7 +101,7 @@ static int tas25xx_get_efs_data(uint32_t *data, uint8_t rdc_temp_l_r)
 	pf = filp_open(fname, O_RDONLY, 0666);
 
 	if (!IS_ERR(pf)) {
-		vfs_read(pf, calib_data, MAX_STRING-1, &pos);
+		kernel_read(pf, calib_data, MAX_STRING - 1, &pos);
 		if ((rdc_temp_l_r == TEMP_L) || (rdc_temp_l_r == TEMP_R)) {
 			ret = kstrtouint(calib_data, 10, data);
 			if (ret) {
@@ -129,7 +125,6 @@ static int tas25xx_get_efs_data(uint32_t *data, uint8_t rdc_temp_l_r)
 			__func__, fname);
 		ret = -1;
 	}
-	set_fs(fs);
 	return ret;
 }
 

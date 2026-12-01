@@ -5680,7 +5680,7 @@ fail:
 	return ret;
 }
 
-int msm_compr_new(struct snd_soc_pcm_runtime *rtd, int num)
+int msm_compr_new(struct snd_soc_pcm_runtime *rtd)
 {
 	int rc = 0;
 
@@ -5688,7 +5688,7 @@ int msm_compr_new(struct snd_soc_pcm_runtime *rtd, int num)
 		pr_err("%s: RTD is NULL\n", __func__);
 		return 0;
 	}
-	rc = snd_soc_new_compress(rtd, num);
+	rc = snd_soc_new_compress(rtd);
 	if (rc)
 		pr_err("%s: Fail to create pcm for compress\n", __func__);
 
