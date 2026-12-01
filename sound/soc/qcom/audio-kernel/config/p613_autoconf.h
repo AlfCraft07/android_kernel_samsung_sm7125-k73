@@ -56,5 +56,9 @@
 #define snd_soc_component_get_bias_level(c)	snd_soc_dapm_get_bias_level(snd_soc_component_to_dapm(c))
 #define snd_soc_kcontrol_component(k)		((struct snd_soc_component *)snd_kcontrol_chip(k))
 #define snd_soc_dapm_kcontrol_widget(k)		snd_soc_dapm_kcontrol_to_widget(k)
+#define SND_SOC_DAIFMT_CBS_CFS			SND_SOC_DAIFMT_CBC_CFC
+#define SND_SOC_DAIFMT_CBM_CFM			SND_SOC_DAIFMT_CBP_CFP
+#define SND_SOC_DAIFMT_CBS_CFM			SND_SOC_DAIFMT_CBC_CFP
+#define SND_SOC_DAIFMT_CBM_CFS			SND_SOC_DAIFMT_CBP_CFC
 
 #endif /* _P613_AUDIO_AUTOCONF_H */
