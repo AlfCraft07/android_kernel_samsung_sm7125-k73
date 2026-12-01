@@ -1378,7 +1378,7 @@ static int tas256x_i2c_probe(struct i2c_client *p_client)
 					p_tas256x->devs[i]->mn_irq,
 					tas256x_irq_handler,
 					NULL,
-					IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
+					IRQF_TRIGGER_FALLING,
 					p_client->name, p_tas256x);
 				if (n_result < 0) {
 					dev_err(plat_data->dev,

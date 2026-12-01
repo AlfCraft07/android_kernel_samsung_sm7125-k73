@@ -1213,6 +1213,12 @@ static int apr_probe(struct platform_device *pdev)
 	phandle rproc_phandle = 0;
 	int size = 0;
 
+	if (!audio_notifier_probe_status()) {
+		dev_info_ratelimited(&pdev->dev,
+				     "audio_notifier not ready, deferring\n");
+		return -EPROBE_DEFER;
+	}
+
 	init_waitqueue_head(&modem_wait);
 
 	apr_priv = devm_kzalloc(&pdev->dev, sizeof(*apr_priv), GFP_KERNEL);
@@ -1230,6 +1236,7 @@ static int apr_probe(struct platform_device *pdev)
 	prop = of_find_property(pdev->dev.of_node, "qcom,rproc-handle", &size);
 	if (!prop) {
 		dev_err(&pdev->dev, "Missing remotproc handle\n");
+		apr_priv = NULL;
 		ret = -EINVAL;
 		return ret;
 	}
@@ -1238,6 +1245,7 @@ static int apr_probe(struct platform_device *pdev)
 	rproc_h = rproc_get_by_phandle(rproc_phandle);
 	if (!rproc_h) {
 		dev_info_ratelimited(&pdev->dev, "remotproc handle NULL\n");
+		apr_priv = NULL;
 		ret = -EPROBE_DEFER;
 		return ret;
 	}
