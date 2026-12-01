@@ -890,7 +890,7 @@ static int msm_afe_afe_probe(struct snd_soc_component *component)
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name		= DRV_NAME,
-	.pcm_construct	= msm_asoc_pcm_new,
+	.pcm_new	= msm_asoc_pcm_new,
 	.probe		= msm_afe_afe_probe,
 	.open           = msm_afe_open,
 	.copy      	= msm_afe_copy,

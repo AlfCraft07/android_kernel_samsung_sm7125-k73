@@ -3833,7 +3833,7 @@ static struct snd_soc_component_driver msm_soc_component = {
 	.trigger        	= msm_pcm_trigger,
 	.pointer        	= msm_pcm_pointer,
 	.mmap			= msm_pcm_mmap,
-	.pcm_construct	= msm_asoc_pcm_new,
+	.pcm_new	= msm_asoc_pcm_new,
 };
 
 static int msm_pcm_probe(struct platform_device *pdev)

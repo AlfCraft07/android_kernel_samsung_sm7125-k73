@@ -2378,7 +2378,7 @@ static int msm_asoc_pcm_new(struct snd_soc_component *component, struct snd_soc_
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name			= DRV_NAME,
-	.pcm_construct    = msm_asoc_pcm_new,
+	.pcm_new    = msm_asoc_pcm_new,
 	.open           	= msm_pcm_open,
 	.close          	= msm_pcm_close,
 	.prepare        	= msm_pcm_prepare,

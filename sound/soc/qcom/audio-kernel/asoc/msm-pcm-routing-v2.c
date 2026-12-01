@@ -44312,8 +44312,8 @@ static struct snd_soc_component_driver msm_soc_routing_component = {
 	.close          	= msm_pcm_routing_close,
 	.prepare        	= msm_pcm_routing_prepare,
 	.probe		= msm_routing_probe,
-	.pcm_construct	= msm_routing_pcm_new,
-	.pcm_destruct	= msm_routing_pcm_free,
+	.pcm_new	= msm_routing_pcm_new,
+	.pcm_free	= msm_routing_pcm_free,
 	.read	= msm_routing_reg_read,
 	.write	= msm_routing_reg_write,
 

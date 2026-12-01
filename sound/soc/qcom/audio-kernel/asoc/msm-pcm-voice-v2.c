@@ -1126,7 +1126,7 @@ static int msm_pcm_voice_probe(struct snd_soc_component *component)
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name			= DRV_NAME,
-	.pcm_construct	= msm_asoc_pcm_new,
+	.pcm_new	= msm_asoc_pcm_new,
 	.probe		= msm_pcm_voice_probe,
 	.open			= msm_pcm_open,
 	.hw_params		= msm_pcm_hw_params,
