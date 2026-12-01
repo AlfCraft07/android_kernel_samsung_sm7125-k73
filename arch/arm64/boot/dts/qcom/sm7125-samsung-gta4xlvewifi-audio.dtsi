@@ -876,6 +876,9 @@
 				pinctrl-1 = <&tx_swr_clk_sleep &tx_swr_data0_sleep
 					     &tx_swr_data1_sleep &tx_swr_data2_sleep>;
 				qcom,lpi-gpios;
+				qcom,chip-wakeup-reg = <0x1ffb000>;
+				qcom,chip-wakeup-maskbit = <0x00>;
+				qcom,chip-wakeup-default-val = <0x01>;
 			};
 
 			bolero: bolero-cdc {
@@ -890,9 +893,9 @@
 
 				bolero-clk-rsc-mngr {
 					compatible = "qcom,bolero-clk-rsc-mngr";
-					qcom,fs-gen-sequence = <0x3000 0x1>,
-							       <0x3004 0x1>,
-							       <0x3080 0x2>;
+					qcom,fs-gen-sequence = <0x3000 0x1 0x1>,
+							       <0x3004 0x1 0x1>,
+							       <0x3080 0x2 0x2>;
 					qcom,rx_mclk_mode_muxsel = <0x627240d8>;
 					qcom,va_mclk_mode_muxsel = <0x627a0000>;
 					clock-names = "tx_core_clk", "tx_npl_clk",
