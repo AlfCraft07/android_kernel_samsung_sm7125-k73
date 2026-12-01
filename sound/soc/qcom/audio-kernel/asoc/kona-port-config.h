@@ -6,6 +6,7 @@
 #ifndef _KONA_PORT_CONFIG
 #define _KONA_PORT_CONFIG
 
+#include <soc/soundwire.h>
 #include <soc/swr-common.h>
 
 #define WSA_MSTR_PORT_MASK 0xFF
