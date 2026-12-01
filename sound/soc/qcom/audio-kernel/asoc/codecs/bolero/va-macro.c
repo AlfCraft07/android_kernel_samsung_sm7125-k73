@@ -2808,7 +2808,7 @@ static int va_macro_init(struct snd_soc_component *component)
 		}
 	}
 
-	ret = snd_soc_dapm_new_widgets(dapm->card);
+	ret = snd_soc_dapm_new_widgets(snd_soc_dapm_to_card(dapm));
 	if (ret < 0) {
 		dev_err(va_dev, "%s: Failed to add widgets\n", __func__);
 		return ret;
