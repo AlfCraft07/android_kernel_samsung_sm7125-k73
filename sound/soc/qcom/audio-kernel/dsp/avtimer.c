@@ -488,7 +488,7 @@ static int dev_avtimer_probe(struct platform_device *pdev)
 	}
 	INIT_DELAYED_WORK(&avtimer.ssr_dwork, reset_work);
 
-	avtimer.p_avtimer_lsw = devm_ioremap_nocache(&pdev->dev,
+	avtimer.p_avtimer_lsw = devm_ioremap(&pdev->dev,
 				reg_lsb->start, resource_size(reg_lsb));
 	if (!avtimer.p_avtimer_lsw) {
 		dev_err(&pdev->dev, "%s: ioremap failed for lsb avtimer register",
@@ -496,7 +496,7 @@ static int dev_avtimer_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
-	avtimer.p_avtimer_msw = devm_ioremap_nocache(&pdev->dev,
+	avtimer.p_avtimer_msw = devm_ioremap(&pdev->dev,
 				reg_msb->start, resource_size(reg_msb));
 	if (!avtimer.p_avtimer_msw) {
 		dev_err(&pdev->dev, "%s: ioremap failed for msb avtimer register",
@@ -582,7 +582,7 @@ unmap:
 
 }
 
-static int dev_avtimer_remove(struct platform_device *pdev)
+static void dev_avtimer_remove(struct platform_device *pdev)
 {
 	pr_debug("%s: dev_avtimer_remove\n", __func__);
 
@@ -595,8 +595,6 @@ static int dev_avtimer_remove(struct platform_device *pdev)
 	class_destroy(avtimer.avtimer_class);
 	unregister_chrdev_region(MKDEV(major, 0), 1);
 	avcs_set_isp_fptr(false);
-
-	return 0;
 }
 
 static const struct of_device_id avtimer_machine_of_match[]  = {
