@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QCOM_CAF_AUDIO
+	bool "Qualcomm CAF Audio stack (audio-kernel-legacy 6.12 + TI TAS256x) for SM-P613"
+	depends on ARCH_QCOM && SND_SOC && RPMSG && I2C
+	select SND_SOC_COMPRESS
+	select SND_HWDEP
+	select REGMAP_MMIO
+	select QCOM_PDR_HELPERS
+	help
+	  Qualcomm CAF downstream audio stack (APRV2 over rpmsg, QDSP6v2 DSP,
+	  Bolero LPASS macros, SoundWire, WCD938x codec, Kona/Atoll machine
+	  driver, and TI TAS2562/TAS256x SmartAmp) ported to Linux 7.3 for
+	  Samsung Galaxy Tab S6 Lite 2022 (SM-P613 / atoll / sm7125).
+	  Mutually exclusive with mainline SND_SOC_QCOM, QCOM_APR, SOUNDWIRE,
+	  PINCTRL_LPASS_LPI, SND_SOC_WCD938X, and SND_SOC_TAS2562.

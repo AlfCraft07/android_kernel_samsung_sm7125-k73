@@ -1122,3 +1122,4 @@
 };
 
 #include "sm7125-samsung-gta4xlvewifi-camera.dtsi"
+#include "sm7125-samsung-gta4xlvewifi-audio.dtsi"

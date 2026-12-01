@@ -253,3 +253,5 @@ config SND_SOC_X1E80100
 	  Say Y or M if you want to use audio device on this SoCs.
 
 endif #SND_SOC_QCOM
+
+source "sound/soc/qcom/audio-kernel/Kconfig"

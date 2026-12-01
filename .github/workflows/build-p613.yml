@@ -82,9 +82,8 @@ jobs:
             'CONFIG_ICNSS2=y' \
             'CONFIG_QCA_CLD_WLAN=y' \
             'CONFIG_BT_QCA=y' \
-            'CONFIG_SND_SOC_SM8250=y' \
-            'CONFIG_SND_SOC_TAS2562=y' \
-            'CONFIG_SND_SOC_WCD938X_SDW=y' \
+            'CONFIG_SND_DYNAMIC_MINORS=y' \
+            'CONFIG_QCOM_CAF_AUDIO=y' \
             'CONFIG_QCOM_KGSL=y' \
             'CONFIG_QCOM_KGSL_UPSTREAM=y' \
             'CONFIG_SPECTRA_CAMERA=y'; do
@@ -121,7 +120,8 @@ jobs:
             drivers/regulator/isl98608-regulator.o \
             drivers/power/supply/sm5714-charger.o \
             drivers/power/supply/sm5714-fg.o \
-            sound/soc/qcom/sm8250.o 2>&1 | tee -a fastcheck.log
+            drivers/net/ipa/ipa_main.o \
+            sound/soc/qcom/audio-kernel/ 2>&1 | tee -a fastcheck.log
 
       - name: Build Image.gz, SM-P613 DTB, and Modules
         run: |
