@@ -75,6 +75,7 @@ jobs:
             'CONFIG_RTC_DRV_PM8XXX=y' \
             'CONFIG_FW_LOADER_USER_HELPER=y' \
             'CONFIG_KPROBES=y' \
+            'CONFIG_KALLSYMS_ALL=y' \
             'CONFIG_HEADERS_INSTALL=y' \
             'CONFIG_KSU=y' \
             'CONFIG_QCOM_SYSMON=y' \
@@ -105,7 +106,7 @@ jobs:
           # Generate out/security/selinux/{flask.h,av_permissions.h} before compiling drivers/kernelsu/
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC="ccache clang" -j$(nproc) \
             security/selinux/avc.o 2>&1 | tee fastcheck.log
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 DTC_FLAGS="-@" CC="ccache clang" -j$(nproc) \
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 DTC_FLAGS="-@ -p 4096" CC="ccache clang" -j$(nproc) \
             qcom/sm7125-samsung-gta4xlvewifi.dtb \
             sound/soc/qcom/audio-kernel/ \
             drivers/net/ipa/ipa_main.o \
@@ -127,7 +128,7 @@ jobs:
         run: |
           set -o pipefail
           export CCACHE_DIR="$HOME/.cache/ccache"
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 DTC_FLAGS="-@" CC="ccache clang" -j$(nproc) \
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 DTC_FLAGS="-@ -p 4096" CC="ccache clang" -j$(nproc) \
             Image.gz \
             qcom/sm7125-samsung-gta4xlvewifi.dtb \
             modules 2>&1 | tee build.log
@@ -136,6 +137,7 @@ jobs:
           import os, struct, sys
           img_path = "out/arch/arm64/boot/Image"
           gz_path = "out/arch/arm64/boot/Image.gz"
+          dtb_path = "out/arch/arm64/boot/dts/qcom/sm7125-samsung-gta4xlvewifi.dtb"
           with open(img_path, "rb") as f:
               hdr = f.read(64)
           text_off, image_size = struct.unpack_from("<QQ", hdr, 8)
@@ -148,6 +150,13 @@ jobs:
           print(f"Samsung ABL limit: 0x{abl_max:x} ({abl_max/1048576:.2f} MiB), headroom={(abl_max-image_size)/1048576:.2f} MiB")
           if magic != b"ARMd" or image_size > ci_max:
               print("ERROR: Kernel hdr->image_size exceeds Samsung ABL runtime limit!", file=sys.stderr)
+              sys.exit(1)
+          dtb = open(dtb_path, "rb").read()
+          dmagic, totalsize, off_struct, off_strings, _, _, _, _, sz_strings, sz_struct = struct.unpack_from(">IIIIIIIIII", dtb, 0)
+          pad = totalsize - max(off_struct + sz_struct, off_strings + sz_strings)
+          print(f"DTB: totalsize={totalsize} pad={pad} bytes")
+          if dmagic != 0xd00dfeed or pad < 2048:
+              print("ERROR: DTB missing -p 4096 padding for ABL ufdt_to_fdt!", file=sys.stderr)
               sys.exit(1)
           '
 
