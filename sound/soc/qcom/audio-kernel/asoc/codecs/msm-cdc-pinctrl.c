@@ -11,8 +11,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
-#include <linux/gpio.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/of_platform.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/pinctrl/qcom-pinctrl.h>
@@ -26,7 +25,7 @@ struct msm_cdc_pinctrl_info {
 	struct pinctrl_state *pinctrl_active;
 	struct pinctrl_state *pinctrl_sleep;
 	struct pinctrl_state *pinctrl_alt_active;
-	int gpio;
+	struct gpio_desc *gpio;
 	bool state;
 	u32 tlmm_gpio[MAX_GPIOS];
 	char __iomem *chip_wakeup_register[MAX_GPIOS];
@@ -77,8 +76,8 @@ int msm_cdc_get_gpio_state(struct device_node *np)
 	if (!gpio_data)
 		return value;
 
-	if (gpio_is_valid(gpio_data->gpio))
-		value = gpio_get_value_cansleep(gpio_data->gpio);
+	if (gpio_data->gpio)
+		value = gpiod_get_value_cansleep(gpio_data->gpio);
 
 	return value;
 }
@@ -327,15 +326,14 @@ cdc_tlmm_gpio:
 	}
 
 cdc_rst:
-	gpio_data->gpio = of_get_named_gpio(pdev->dev.of_node,
-					    "qcom,cdc-rst-n-gpio", 0);
-	if (gpio_is_valid(gpio_data->gpio)) {
-		ret = gpio_request(gpio_data->gpio, "MSM_CDC_RESET");
-		if (ret) {
-			dev_err(&pdev->dev, "%s: Failed to request gpio %d\n",
-				__func__, gpio_data->gpio);
-			goto err_lookup_state;
-		}
+	gpio_data->gpio = devm_gpiod_get_optional(&pdev->dev,
+						  "qcom,cdc-rst-n",
+						  GPIOD_ASIS);
+	if (IS_ERR(gpio_data->gpio)) {
+		ret = PTR_ERR(gpio_data->gpio);
+		dev_err(&pdev->dev, "%s: Failed to request cdc-rst-n gpio: %d\n",
+			__func__, ret);
+		goto err_lookup_state;
 	}
 
 	dev_set_drvdata(&pdev->dev, gpio_data);
@@ -358,14 +356,8 @@ static int msm_cdc_pinctrl_remove(struct platform_device *pdev)
 
 	gpio_data = dev_get_drvdata(&pdev->dev);
 
-	/* to free the requested gpio before exiting */
-	if (gpio_data) {
-		if (gpio_is_valid(gpio_data->gpio))
-			gpio_free(gpio_data->gpio);
-
-		if (gpio_data->pinctrl)
-			devm_pinctrl_put(gpio_data->pinctrl);
-	}
+	if (gpio_data && gpio_data->pinctrl)
+		devm_pinctrl_put(gpio_data->pinctrl);
 
 	devm_kfree(&pdev->dev, gpio_data);
 

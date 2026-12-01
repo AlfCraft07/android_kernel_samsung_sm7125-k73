@@ -15,7 +15,7 @@
 #include <linux/bitops.h>
 #include <linux/clk.h>
 #include <linux/gpio.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/pm_runtime.h>
 #include <linux/of.h>
 #include <soc/soundwire.h>
@@ -4119,13 +4119,15 @@ static int swrm_device_down(struct device *dev)
 int swrm_register_wake_irq(struct swr_mstr_ctrl *swrm)
 {
 	int ret = 0;
-	int irq, dir_apps_irq;
+	int dir_apps_irq;
+	struct gpio_desc *wake_gpiod;
 
 	if (!swrm->ipc_wakeup) {
-		irq = of_get_named_gpio(swrm->dev->of_node,
-					"qcom,swr-wakeup-irq", 0);
-		if (gpio_is_valid(irq)) {
-			swrm->wake_irq = gpio_to_irq(irq);
+		wake_gpiod = devm_gpiod_get_optional(swrm->dev,
+						     "qcom,swr-wakeup-irq",
+						     GPIOD_IN);
+		if (!IS_ERR_OR_NULL(wake_gpiod)) {
+			swrm->wake_irq = gpiod_to_irq(wake_gpiod);
 			if (swrm->wake_irq < 0) {
 				dev_err_ratelimited(swrm->dev,
 					"Unable to configure irq\n");

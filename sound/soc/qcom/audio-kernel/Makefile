@@ -101,7 +101,6 @@ obj-y += \
 	asoc/codecs/msm_stub.o \
 	asoc/codecs/wcd-mbhc-v2.o \
 	asoc/codecs/wcd-mbhc-adc.o \
-	asoc/codecs/msm_hdmi_codec_rx.o \
 	asoc/codecs/bolero/bolero-cdc.o \
 	asoc/codecs/bolero/bolero-cdc-utils.o \
 	asoc/codecs/bolero/bolero-cdc-regmap.o \

@@ -171,7 +171,7 @@ static int msm_audio_ion_dma_buf_map(struct dma_buf *dma_buf,
 	alloc_data->table = dma_buf_map_attachment_unlocked(alloc_data->attach,
 				DMA_BIDIRECTIONAL);
 #else
-	alloc_data->table = dma_buf_map_attachment(alloc_data->attach,
+	alloc_data->table = dma_buf_map_attachment_unlocked(alloc_data->attach,
 				DMA_BIDIRECTIONAL);
 #endif
 	if (IS_ERR(alloc_data->table)) {
