@@ -44087,13 +44087,13 @@ static const struct snd_kcontrol_new internal_mclk_control[] = {
 #ifndef CONFIG_TDM_DISABLE
 static void snd_soc_dapm_new_controls_tdm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_tdm,
                                 ARRAY_SIZE(msm_qdsp6_widgets_tdm));
 }
 static void snd_soc_dapm_add_routes_tdm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_tdm,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_tdm,
                 ARRAY_SIZE(intercon_tdm));
 }
 #else
@@ -44112,13 +44112,13 @@ static void snd_soc_dapm_add_routes_tdm(struct snd_soc_component *component)
 #ifndef CONFIG_MI2S_DISABLE
 static void snd_soc_dapm_new_controls_mi2s(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_mi2s,
                                 ARRAY_SIZE(msm_qdsp6_widgets_mi2s));
 }
 static void snd_soc_dapm_add_routes_mi2s(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_mi2s,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_mi2s,
                 ARRAY_SIZE(intercon_mi2s));
 }
 #else
@@ -44135,13 +44135,13 @@ static void snd_soc_dapm_add_routes_mi2s(struct snd_soc_component *component)
 #ifndef CONFIG_AUXPCM_DISABLE
 static void snd_soc_dapm_new_controls_aux_pcm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_new_controls(&component->dapm,
+        snd_soc_dapm_new_controls(snd_soc_component_to_dapm(component),
                                 msm_qdsp6_widgets_aux_pcm,
                                 ARRAY_SIZE(msm_qdsp6_widgets_aux_pcm));
 }
 static void snd_soc_dapm_add_routes_aux_pcm(struct snd_soc_component *component)
 {
-        snd_soc_dapm_add_routes(&component->dapm, intercon_aux_pcm,
+        snd_soc_dapm_add_routes(snd_soc_component_to_dapm(component), intercon_aux_pcm,
                 ARRAY_SIZE(intercon_aux_pcm));
 }
 #else
@@ -44173,22 +44173,24 @@ void msm_routing_add_doa_control(struct snd_soc_component *component)
 /* Not used but frame seems to require it */
 static int msm_routing_probe(struct snd_soc_component *component)
 {
-	snd_soc_dapm_new_controls(&component->dapm, msm_qdsp6_widgets,
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+
+	snd_soc_dapm_new_controls(dapm, msm_qdsp6_widgets,
 			   ARRAY_SIZE(msm_qdsp6_widgets));
 
 	snd_soc_dapm_new_controls_tdm(component);
 	snd_soc_dapm_new_controls_mi2s(component);
 	snd_soc_dapm_new_controls_aux_pcm(component);
 
-	snd_soc_dapm_ignore_suspend(&component->dapm, "BE_OUT");
-	snd_soc_dapm_ignore_suspend(&component->dapm, "BE_IN");
-	snd_soc_dapm_add_routes(&component->dapm, intercon,
+	snd_soc_dapm_ignore_suspend(dapm, "BE_OUT");
+	snd_soc_dapm_ignore_suspend(dapm, "BE_IN");
+	snd_soc_dapm_add_routes(dapm, intercon,
 		ARRAY_SIZE(intercon));
 
 	snd_soc_dapm_add_routes_tdm(component);
 	snd_soc_dapm_add_routes_mi2s(component);
 	snd_soc_dapm_add_routes_aux_pcm(component);
-	snd_soc_dapm_new_widgets(component->dapm.card);
+	snd_soc_dapm_new_widgets(component->card);
 #ifndef CONFIG_SA410M_DISABLE
 	snd_soc_add_component_controls(component, lsm_controls,
 				      ARRAY_SIZE(lsm_controls));
