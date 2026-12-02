@@ -86,7 +86,7 @@ void w9019_forced_release(struct wacom_i2c *wac_i2c)
 	wac_i2c->mcount = 0;
 }
 
-int w9019_i2c_send_sel(struct wacom_i2c *wac_i2c, const char *buf, int count, bool mode)
+static int w9019_i2c_send_sel(struct wacom_i2c *wac_i2c, const char *buf, int count, bool mode)
 {
 	struct i2c_client *client = mode ? wac_i2c->client_boot : wac_i2c->client;
 	int retry = WACOM_I2C_RETRY;
@@ -152,7 +152,7 @@ out:
 	return ret;
 }
 
-int w9019_i2c_recv_sel(struct wacom_i2c *wac_i2c, char *buf, int count, bool mode)
+static int w9019_i2c_recv_sel(struct wacom_i2c *wac_i2c, char *buf, int count, bool mode)
 {
 	struct i2c_client *client = mode ? wac_i2c->client_boot : wac_i2c->client;
 	int retry = WACOM_I2C_RETRY;
@@ -960,7 +960,7 @@ static void wac_i2c_table_swap_reply(struct wacom_i2c *wac_i2c, char *data)
 #endif
 
 #define EPEN_LOCATION_DETECT_SIZE	6
-void w9019_epen_location_detect(struct wacom_i2c *wac_i2c, char *loc, int x, int y)
+static void w9019_epen_location_detect(struct wacom_i2c *wac_i2c, char *loc, int x, int y)
 {
 	int i;
 	int max_x = wac_i2c->pdata->max_x;
@@ -1603,7 +1603,7 @@ static void wacom_print_info_work(struct work_struct *work)
 	schedule_delayed_work(&wac_i2c->work_print_info, msecs_to_jiffies(30000));	// 30s
 }
 
-int w9019_load_fw_built_in(struct wacom_i2c *wac_i2c, int fw_index)
+static int w9019_load_fw_built_in(struct wacom_i2c *wac_i2c, int fw_index)
 {
 	int ret = 0;
 	const char *fw_load_path = NULL;
@@ -1949,7 +1949,7 @@ err_update_load_fw:
 	return -1;
 }
 
-int w9019_fw_update_on_probe(struct wacom_i2c *wac_i2c)
+static int w9019_fw_update_on_probe(struct wacom_i2c *wac_i2c)
 {
 	struct i2c_client *client = wac_i2c->client;
 	u32 fw_ver_ic = wac_i2c->fw_ver_ic;
