@@ -515,25 +515,7 @@
 	};
 };
 
-&i2c4 {
-	status = "okay";
-	clock-frequency = <400000>;
-
-	sm5714-charger@49 {
-		compatible = "siliconmitus,sm5714-charger";
-		reg = <0x49>;
-
-		siliconmitus,enable-autostop;
-		siliconmitus,input-current-limit = <1500>;
-		siliconmitus,charging-current = <2000>;
-		siliconmitus,topoff-current = <225>;
-	};
-
-	sm5714-fg@71 {
-		compatible = "siliconmitus,sm5714-fg";
-		reg = <0x71>;
-	};
-};
+/* &i2c4 SM5714 MFD + &i2c11 SM5714 USBPD are configured in sm7125-samsung-gta4xlvewifi-battery.dtsi */
 
 &i2c7 {
 	status = "okay";
@@ -1142,3 +1124,4 @@
 
 #include "sm7125-samsung-gta4xlvewifi-camera.dtsi"
 #include "sm7125-samsung-gta4xlvewifi-audio.dtsi"
+#include "sm7125-samsung-gta4xlvewifi-battery.dtsi"

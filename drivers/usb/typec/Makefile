@@ -12,3 +12,7 @@ obj-$(CONFIG_TYPEC_STUSB160X) 	+= stusb160x.o
 obj-$(CONFIG_TYPEC_RT1719)	+= rt1719.o
 obj-$(CONFIG_TYPEC_WUSB3801)	+= wusb3801.o
 obj-$(CONFIG_TYPEC)		+= mux/
+obj-$(CONFIG_PDIC_NOTIFIER)	+= common/
+obj-$(CONFIG_USB_TYPEC_MANAGER_NOTIFIER) += manager/
+obj-$(CONFIG_IF_CB_MANAGER)	+= manager/
+obj-$(CONFIG_PDIC_SM5714)	+= sm/sm5714/
