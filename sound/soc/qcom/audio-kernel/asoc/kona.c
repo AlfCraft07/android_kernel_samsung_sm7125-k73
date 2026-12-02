@@ -7900,6 +7900,8 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 			__func__, ret);
 		goto err;
 	}
+	if (!card->driver_name && card->name && strlen(card->name) >= 16)
+		card->driver_name = "atoll-idp-snd";
 
 	ret = snd_soc_of_parse_audio_routing(card, "qcom,audio-routing");
 	if (ret) {

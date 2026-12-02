@@ -8470,10 +8470,17 @@ fail:
 static void
 wlan_hdd_get_sta_tx_rate_stats(struct wlan_hdd_link_info *link_info)
 {
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(link_info->adapter);
 	struct stats_event *stats;
 	struct hdd_fw_txrx_stats txrx_stats = {0};
 	struct hdd_stats *hdd_stats = &link_info->hdd_stats;
 	uint8_t *peer_addr;
+	bool get_peer_info_enable = false;
+
+	if (ucfg_mlme_get_sap_get_peer_info(hdd_ctx->psoc,
+					    &get_peer_info_enable) !=
+	    QDF_STATUS_SUCCESS || !get_peer_info_enable)
+		return;
 
 	if (hdd_stats->class_a_stat.is_tx_rate_version_checked &&
 	    !hdd_stats->class_a_stat.tx_rate_version)
