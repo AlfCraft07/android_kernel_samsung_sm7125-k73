@@ -147,7 +147,7 @@ static int wacom_flash_cmd(struct wacom_i2c *wac_i2c)
 	return 0;
 }
 
-int flash_query_w9019(struct wacom_i2c *wac_i2c)
+static int flash_query_w9019(struct wacom_i2c *wac_i2c)
 {
 	bool bRet = false;
 	u8 command[CMD_SIZE];

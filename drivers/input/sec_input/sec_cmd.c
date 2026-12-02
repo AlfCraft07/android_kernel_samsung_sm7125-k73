@@ -29,7 +29,7 @@ static struct sec_cmd_data *sub_sec;
 
 #ifdef USE_SEC_CMD_QUEUE
 static void sec_cmd_store_function(struct sec_cmd_data *data);
-void sec_cmd_execution(struct sec_cmd_data *data, bool lock)
+static void sec_cmd_execution(struct sec_cmd_data *data, bool lock)
 {
 	if (lock)
 		mutex_lock(&data->fs_lock);
@@ -406,7 +406,7 @@ __visible_for_testing ssize_t sec_cmd_store(struct device *dev, struct device_at
 		return -EINVAL;
 	}
 
-	strncpy(cmd.cmd, buf, count);
+	strscpy(cmd.cmd, buf, min_t(size_t, count + 1, sizeof(cmd.cmd)));
 
 	if (data->wait_cmd_result_done) {
 		int ret;
