@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0
+
+config INPUT_SEC_CMD
+	bool "Samsung sec_cmd sysfs command framework"
+	depends on DRV_SAMSUNG
+	default n
+	help
+	  Provides /sys/class/sec/<dev>/{cmd,cmd_status,cmd_result,cmd_list}
+	  sysfs command interface for Samsung input drivers (e.g. Wacom S Pen).

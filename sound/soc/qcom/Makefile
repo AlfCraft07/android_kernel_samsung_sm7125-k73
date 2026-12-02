@@ -47,3 +47,6 @@ obj-$(CONFIG_SND_SOC_QCOM_OFFLOAD_UTILS) += snd-soc-qcom-offload-utils.o
 
 #DSP lib
 obj-$(CONFIG_SND_SOC_QDSP6) += qdsp6/
+
+# CAF Audio stack (SM-P613)
+obj-$(CONFIG_QCOM_CAF_AUDIO) += audio-kernel/
