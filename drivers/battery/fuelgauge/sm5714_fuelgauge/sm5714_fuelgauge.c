@@ -2418,7 +2418,6 @@ static int sm5714_fuelgauge_parse_dt(struct sm5714_fuelgauge_data *fuelgauge)
 
 	int ret;
 	int i, j;
-	int bat_id[BAT_GPIO_NO] = {0, };
 
 	struct device_node *np = of_find_node_by_name(NULL, "sm5714-fuelgauge");
 

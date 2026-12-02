@@ -2610,7 +2610,6 @@ bool sec_bat_check_full(struct sec_battery_info *battery, int full_check_type)
 	union power_supply_propval value = {0, };
 	int current_adc = 0;
 	bool ret = false;
-	int err = 0;
 
 	switch (full_check_type) {
 	case SEC_BATTERY_FULLCHARGED_ADC:
@@ -3507,8 +3506,9 @@ EXPORT_SYMBOL_KUNIT(sec_bat_polling_work);
 static void sec_bat_program_alarm(
 				struct sec_battery_info *battery, int seconds)
 {
-	alarm_start(&battery->polling_alarm,
-			ktime_add(battery->last_poll_time, ktime_set(seconds, 0)));
+	alarm_start_timer(&battery->polling_alarm,
+			ktime_add(battery->last_poll_time, ktime_set(seconds, 0)),
+			false);
 }
 
 static unsigned int sec_bat_get_polling_time(
@@ -4577,7 +4577,7 @@ static void sec_bat_monitor_work(struct work_struct *work)
 	dev_dbg(battery->dev, "%s: End\n", __func__);
 }
 
-static enum alarmtimer_restart sec_bat_alarm(struct alarm *alarm, ktime_t now)
+static void sec_bat_alarm(struct alarm *alarm, ktime_t now)
 {
 	struct sec_battery_info *battery = container_of(alarm,
 				struct sec_battery_info, polling_alarm);
@@ -4594,8 +4594,6 @@ static enum alarmtimer_restart sec_bat_alarm(struct alarm *alarm, ktime_t now)
 		queue_delayed_work(battery->monitor_wqueue, &battery->monitor_work, 0);
 		dev_dbg(battery->dev, "%s: Activated\n", __func__);
 	}
-
-	return ALARMTIMER_NORESTART;
 }
 
 __visible_for_testing void sec_bat_check_input_voltage(struct sec_battery_info *battery, int cable_type)
