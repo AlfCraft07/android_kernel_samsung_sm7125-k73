@@ -536,9 +536,28 @@
 };
 
 &i2c7 {
-	/* Wacom W9019 S Pen EMR digitizer sits at 0x54 (irq tlmm 66, fwe tlmm 67, vreg_l7c_3p3) */
 	status = "okay";
 	clock-frequency = <400000>;
+
+	w9019: w9019@54 {
+		compatible = "wacom,w9019";
+		reg = <0x54>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&epen_int_default>;
+		wacom_avdd-supply = <&vreg_l7c_3p3>;
+		irq-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
+		fwe-gpios = <&tlmm 67 GPIO_ACTIVE_HIGH>;
+		wacom,boot_addr = <0x09>;
+		wacom,origin = <0 0>;
+		wacom,invert = <0 1 1>;
+		wacom,max_height = <0xff>;
+		wacom,max_tilt = <0x3f 0x3f>;
+		wacom,max_pressure = <0xfff>;
+		wacom,fw_path = "epen/w9019_gts6lite.bin";
+		wacom,support_aop_mode = "1";
+		wacom,table_swap = <0x02>;
+		wacom,support_cover_noti;
+	};
 };
 
 &ipa {

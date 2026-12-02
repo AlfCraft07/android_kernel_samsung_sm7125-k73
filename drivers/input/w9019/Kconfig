@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0
+# Wacom W9019 configuration
+
+config EPEN_WACOM_W9019
+	tristate "Samsung Wacom W9019 EMR S Pen I2C digitizer"
+	depends on I2C && DRV_SAMSUNG && INPUT_SEC_CMD
+	help
+	  Say Y here if you have a Wacom W9019 EMR S Pen digitizer
+	  (e.g. Samsung Galaxy Tab S6 Lite SM-P613).

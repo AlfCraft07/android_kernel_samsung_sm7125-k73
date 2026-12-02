@@ -1512,6 +1512,41 @@ static ssize_t inhibited_store(struct device *dev,
 
 static DEVICE_ATTR_RW(inhibited);
 
+#if IS_ENABLED(CONFIG_DRV_SAMSUNG)
+static ssize_t enabled_show(struct device *dev,
+			    struct device_attribute *attr,
+			    char *buf)
+{
+	struct input_dev *input_dev = to_input_dev(dev);
+
+	return sysfs_emit(buf, "%d\n", !input_dev->inhibited);
+}
+
+static ssize_t enabled_store(struct device *dev,
+			     struct device_attribute *attr, const char *buf,
+			     size_t len)
+{
+	struct input_dev *input_dev = to_input_dev(dev);
+	ssize_t rv;
+	bool enabled;
+
+	if (kstrtobool(buf, &enabled))
+		return -EINVAL;
+
+	if (enabled)
+		rv = input_uninhibit_device(input_dev);
+	else
+		rv = input_inhibit_device(input_dev);
+
+	if (rv != 0)
+		return rv;
+
+	return len;
+}
+
+static DEVICE_ATTR_RW(enabled);
+#endif
+
 static struct attribute *input_dev_attrs[] = {
 	&dev_attr_name.attr,
 	&dev_attr_phys.attr,
@@ -1519,6 +1554,9 @@ static struct attribute *input_dev_attrs[] = {
 	&dev_attr_modalias.attr,
 	&dev_attr_properties.attr,
 	&dev_attr_inhibited.attr,
+#if IS_ENABLED(CONFIG_DRV_SAMSUNG)
+	&dev_attr_enabled.attr,
+#endif
 	NULL
 };
 
