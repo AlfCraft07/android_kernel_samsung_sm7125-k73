@@ -178,6 +178,34 @@ jobs:
           cp out/arch/arm64/boot/dts/qcom/sm7125-samsung-gta4xlvewifi.dtb dist/sm7125-samsung-gta4xlvewifi.dtb
           cp out/p613_effective.config dist/p613_effective.config
 
+          # Build clean matching DTBO image (empty overlay with board-id 0x22)
+          # so Samsung ABL does not apply incompatible stock 4.14 DTBO overlays
+          cat > out/p613-dtbo.dts << 'EOF'
+          /dts-v1/;
+          /plugin/;
+
+          / {
+              qcom,board-id = <0x22 0x00>;
+          };
+          EOF
+          dtc -@ -I dts -O dtb -o out/p613-dtbo.dtb out/p613-dtbo.dts
+          python3 -c '
+          import struct
+          dtb = open("out/p613-dtbo.dtb", "rb").read()
+          hdr_size = 32
+          entry_size = 32
+          entry_off = hdr_size
+          dtb_off = hdr_size + entry_size
+          total_size = dtb_off + len(dtb)
+          hdr = struct.pack(">8I", 0xd7b7ab1e, total_size, hdr_size, entry_size, 1, entry_off, 4096, 0)
+          entry = struct.pack(">8I", len(dtb), dtb_off, 0x22, 0, 0, 0, 0, 0)
+          img = hdr + entry + dtb
+          # Pad to 4 KiB page boundary
+          pad = (-len(img)) % 4096
+          open("dist/dtbo.img", "wb").write(img + b"\x00" * pad)
+          print(f"DTBO: dtb={len(dtb)} bytes, total_size={total_size}, img={len(img)+pad} bytes")
+          '
+
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             INSTALL_MOD_PATH="$PWD/out/modules_install" \
             INSTALL_MOD_STRIP=1 \
@@ -189,6 +217,7 @@ jobs:
           rm -rf .git* README.md
           cp ../dist/Image.gz ./Image.gz
           cp ../dist/sm7125-samsung-gta4xlvewifi.dtb ./dtb
+          cp ../dist/dtbo.img ./dtbo.img
           cat > anykernel.sh << 'EOF'
           ### AnyKernel3 Ramdisk Mod Script
           properties() { '
@@ -211,6 +240,7 @@ jobs:
 
           split_boot;
           flash_boot;
+          flash_generic dtbo;
           EOF
           chmod +x anykernel.sh
           zip -r9 ../dist/p613-android18-7.3-$(date +%Y%m%d).zip .
