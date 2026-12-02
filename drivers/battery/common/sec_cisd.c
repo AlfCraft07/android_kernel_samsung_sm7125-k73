@@ -245,17 +245,10 @@ bool sec_bat_cisd_check(struct sec_battery_info *battery)
 }
 EXPORT_SYMBOL(sec_bat_cisd_check);
 
-static irqreturn_t cisd_irq_thread(int irq, void *data)
-{
-	pr_info("%s: irq(%d)\n", __func__, irq);
-	return IRQ_HANDLED;
-}
-
 #ifdef CONFIG_OF
 static void sec_cisd_parse_dt(struct cisd *pcisd)
 {
 	struct device_node *np;
-	int ret = 0;
 
 	np = of_find_node_by_name(NULL, "sec-cisd");
 	if (!np) {

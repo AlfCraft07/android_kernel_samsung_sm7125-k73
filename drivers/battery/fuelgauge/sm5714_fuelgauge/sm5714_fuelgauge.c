@@ -1840,17 +1840,6 @@ static void sm5714_fg_set_vempty(struct sm5714_fuelgauge_data *fuelgauge, int ve
 		__func__, fuelgauge->info.value_v_alarm_hys, data);
 }
 
-static int sm5714_get_bat_id(int bat_id[], int bat_gpio_cnt)
-{
-	int battery_id = 0;
-	int i = 0;
-
-	for (i = (bat_gpio_cnt - 1); i >= 0; i--)
-		battery_id += bat_id[i] << i;
-
-	return battery_id;
-}
-
 static void sm5714_reset_bat_id(struct sm5714_fuelgauge_data *fuelgauge)
 {
 	fuelgauge->battery_data->battery_id = 0;
