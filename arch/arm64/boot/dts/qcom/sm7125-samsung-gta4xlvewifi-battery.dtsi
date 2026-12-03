@@ -82,6 +82,9 @@
 		sm5714,irq-gpios = <&tlmm 33 GPIO_ACTIVE_HIGH>;
 		sm5714,wakeup;
 		status = "okay";
+
+		muic {
+		};
 	};
 };
 
@@ -100,11 +103,10 @@
 
 		pdic-manager {
 			pdic,max_power = <5000>;
-			pdic_op_power = <2500>;
-			pdic_max_voltage = <6000>;
-			pdic_max_current = <2000>;
+			pdic,op_power = <2500>;
+			pdic,max_current = <2000>;
 			pdic,min_current = <500>;
-			pdic,giveback = <0>;
+			/* pdic,giveback omitted: 6.1 uses of_property_read_bool (false) */
 			pdic,usb_com_capable = <1>;
 			pdic,no_usb_suspend = <1>;
 			source,max_voltage = <5000>;
@@ -131,7 +133,6 @@
 		battery,batt_data_version = <1>;
 
 		/* Raw 15-bit SPMI ADC5 codes matching P613's stock NTC tables */
-		battery,temp_adc_type = <SEC_BATTERY_ADC_TYPE_AP>;
 		battery,adc_read_type = <SEC_BATTERY_ADC_RAW>;
 		battery,adc_check_count = <5>;
 
@@ -175,8 +176,7 @@
 		battery,wire_cool1_current = <3000>;
 		battery,wire_cool2_current = <1200>;
 		battery,wire_cool3_current = <650>;
-		battery,low_temp_topoff = <350>;
-		battery,high_temp_topoff = <350>;
+		/* 6.1 uses full_check_current_2nd (350 mA) for swelling topoff */
 		battery,low_temp_float = <4350>;
 		battery,high_temp_float = <4150>;
 
@@ -201,12 +201,6 @@
 		battery,recharge_condition_type = <4>;
 		battery,recharge_condition_soc = <98>;
 		battery,recharge_condition_vcell = <4280>;
-
-		battery,charging_total_time = <14400>;
-		battery,hv_charging_total_time = <10800>;
-		battery,normal_charging_total_time = <18000>;
-		battery,usb_charging_total_time = <36000>;
-		battery,recharging_total_time = <5400>;
 		battery,charging_reset_time = <0>;
 
 		battery,chg_float_voltage = <4350>;
@@ -214,7 +208,6 @@
 		battery,pre_wc_afc_work_delay = <4000>;
 		battery,pre_afc_input_current = <500>;
 		battery,pre_wc_afc_input_current = <500>;
-		battery,prepare_ta_delay = <0>;
 		battery,swelling_high_rechg_voltage = <4000>;
 		battery,swelling_low_rechg_voltage = <4000>;
 
@@ -237,7 +230,8 @@
 				    400 4310 4240 4210 91
 				    700 4290 4220 4190 90
 				    1000 4240 4170 4140 89>;
-		battery,health_condition = <900 0 1200 0 1500 0>;
+		battery,health_condition_cycle = <900 1200 1500>;
+		battery,health_condition_asoc = <0 0 0>;
 		battery,standard_curr = <3000>;
 		battery,expired_time = <14460>;
 		battery,recharging_expired_time = <5400>;
