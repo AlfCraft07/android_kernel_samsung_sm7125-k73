@@ -2032,7 +2032,12 @@ retry:
 	ret = qca_uart_setup(hdev, qca_baudrate, soc_type, ver,
 			firmware_name, rampatch_name);
 	if (!ret) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&qca->hci_ibs_lock, flags);
+		qca->tx_ibs_state = HCI_IBS_TX_ASLEEP;
 		clear_bit(QCA_IBS_DISABLED, &qca->flags);
+		spin_unlock_irqrestore(&qca->hci_ibs_lock, flags);
 		qca_debugfs_init(hdev);
 		hu->hdev->hw_error = qca_hw_error;
 		hu->hdev->reset = qca_reset;
@@ -2230,10 +2235,31 @@ static void qca_power_off(struct hci_uart *hu)
 
 	/* From this point we go into power off state. But serial port may
 	 * still be open, stop queueing the IBS data and flush all the buffered
-	 * data in skb's.
+	 * data in skb's. Also tear down pending IBS timers/work and reset IBS
+	 * state so a subsequent reopen cannot get wedged in HCI_IBS_TX_WAKING.
 	 */
 	spin_lock_irqsave(&qca->hci_ibs_lock, flags);
 	set_bit(QCA_IBS_DISABLED, &qca->flags);
+	qca_flush(hu);
+	spin_unlock_irqrestore(&qca->hci_ibs_lock, flags);
+
+	cancel_work_sync(&qca->ws_awake_device);
+	timer_delete_sync(&qca->wake_retrans_timer);
+
+	spin_lock_irqsave(&qca->hci_ibs_lock, flags);
+	qca->tx_ibs_state = HCI_IBS_TX_ASLEEP;
+	qca->rx_ibs_state = HCI_IBS_RX_ASLEEP;
+	qca_flush(hu);
+	spin_unlock_irqrestore(&qca->hci_ibs_lock, flags);
+
+	timer_delete_sync(&qca->tx_idle_timer);
+	cancel_work_sync(&qca->ws_awake_rx);
+	cancel_work_sync(&qca->ws_tx_vote_off);
+	cancel_work_sync(&qca->ws_rx_vote_off);
+
+	spin_lock_irqsave(&qca->hci_ibs_lock, flags);
+	qca->tx_ibs_state = HCI_IBS_TX_ASLEEP;
+	qca->rx_ibs_state = HCI_IBS_RX_ASLEEP;
 	qca_flush(hu);
 	spin_unlock_irqrestore(&qca->hci_ibs_lock, flags);
 

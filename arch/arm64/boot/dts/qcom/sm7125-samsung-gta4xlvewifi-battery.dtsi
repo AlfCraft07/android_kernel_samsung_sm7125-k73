@@ -129,6 +129,7 @@
 		battery,charger_name = "sm5714-charger";
 		battery,fuelgauge_name = "sm5714-fuelgauge";
 		battery,fgsrc_switch_name = "sm5714-fuelgauge";
+		battery,otg_name = "sm5714-otg";
 		battery,technology = <2>;
 		battery,batt_data_version = <1>;
 
