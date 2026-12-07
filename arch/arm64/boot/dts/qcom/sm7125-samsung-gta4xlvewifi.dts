@@ -702,6 +702,12 @@
 	firmware-name = "qcom/sm7125/Samsung/gta4xlvewifi/adsp.mbn";
 
 	status = "okay";
+
+	glink-edge {
+		fastrpc {
+			qcom,rpc-latency-us = <611>;
+		};
+	};
 };
 
 &remoteproc_cdsp {
@@ -709,6 +715,12 @@
 	firmware-name = "qcom/sm7125/Samsung/gta4xlvewifi/cdsp.mbn";
 
 	status = "okay";
+
+	glink-edge {
+		fastrpc {
+			qcom,rpc-latency-us = <611>;
+		};
+	};
 };
 
 &remoteproc_mpss {

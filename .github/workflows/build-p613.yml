@@ -102,6 +102,7 @@ jobs:
             'CONFIG_KSU=y' \
             'CONFIG_QCOM_SYSMON=y' \
             'CONFIG_QCOM_Q6V5_PAS=y' \
+            'CONFIG_QCOM_FASTRPC_CAF=y' \
             'CONFIG_ICNSS2=y' \
             'CONFIG_QCA_CLD_WLAN=y' \
             'CONFIG_MAC80211=y' \
@@ -140,6 +141,7 @@ jobs:
             qcom/sm7125-samsung-gta4xlvewifi.dtb \
             sound/soc/qcom/audio-kernel/ \
             drivers/net/ipa/ipa_main.o \
+            drivers/misc/fastrpc_caf/ \
             drivers/kernelsu/ \
             drivers/gpu/msm/ \
             drivers/media/platform/qcom/camx/ \

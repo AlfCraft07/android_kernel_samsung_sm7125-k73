@@ -199,7 +199,7 @@ static irqreturn_t hall_ic_irq_handler(int irq, void *dev_id)
 	struct hall_ic_drvdata *ddata = hall->ddata;
 
 	__pm_wakeup_event(hall->ws, ddata->debounce_ms + HALL_WAKEUP_EXTRA_MS);
-	mod_delayed_work(system_wq, &hall->dwork,
+	mod_delayed_work(system_dfl_wq, &hall->dwork,
 			 msecs_to_jiffies(ddata->debounce_ms));
 
 	return IRQ_HANDLED;
@@ -212,7 +212,7 @@ static int hall_ic_open(struct input_dev *input)
 	if (!hall->ddata->probe_done)
 		return 0;
 
-	mod_delayed_work(system_wq, &hall->dwork, msecs_to_jiffies(100));
+	mod_delayed_work(system_dfl_wq, &hall->dwork, msecs_to_jiffies(100));
 	return 0;
 }
 
