@@ -63,6 +63,7 @@
 #include "wlan_pmo_ucfg_api.h"
 #include <target_if_scan.h>
 #include "wlan_reg_services_api.h"
+#include "wlan_hdd_wondertap.h"
 #include "wlan_roam_debug.h"
 #include <wlan_cp_stats_mc_ucfg_api.h>
 #ifdef WLAN_FEATURE_NAN
@@ -382,6 +383,10 @@ int wma_vdev_tsf_handler(void *handle, uint8_t *data, uint32_t data_len)
 	ptsf->soc_timer_high = tsf_event->qtimer_high;
 	ptsf->global_tsf_low = tsf_event->wlan_global_tsf_low;
 	ptsf->global_tsf_high = tsf_event->wlan_global_tsf_high;
+	wlan_hdd_wondertap_tsf_report_cb(ptsf->vdev_id,
+					 ptsf->tsf_low, ptsf->tsf_high,
+					 ptsf->global_tsf_low,
+					 ptsf->global_tsf_high);
 	wma_nofl_debug("receive WMI_VDEV_TSF_REPORT_EVENTID on %d, tsf: %d %d",
 		       ptsf->vdev_id, ptsf->tsf_low, ptsf->tsf_high);
 

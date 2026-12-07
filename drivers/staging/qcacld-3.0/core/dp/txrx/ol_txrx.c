@@ -2031,7 +2031,8 @@ ol_txrx_vdev_attach(struct cdp_soc_t *soc_hdl, uint8_t pdev_id,
 
 	/* add this vdev into the pdev's list */
 	TAILQ_INSERT_TAIL(&pdev->vdev_list, vdev, vdev_list_elem);
-	if (QDF_GLOBAL_MONITOR_MODE == cds_get_conparam())
+	if (QDF_GLOBAL_MONITOR_MODE == cds_get_conparam() ||
+	    op_mode == wlan_op_mode_monitor)
 		pdev->monitor_vdev = vdev;
 
 	ol_txrx_hl_tdls_flag_reset(soc_hdl, vdev_id, false);
@@ -2244,6 +2245,8 @@ ol_txrx_vdev_detach(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
 	qdf_spinlock_destroy(&vdev->flow_control_lock);
 
 	/* remove the vdev from its parent pdev's list */
+	if (pdev->monitor_vdev == vdev)
+		pdev->monitor_vdev = NULL;
 	TAILQ_REMOVE(&pdev->vdev_list, vdev, vdev_list_elem);
 
 	/*
@@ -2598,6 +2601,7 @@ ol_txrx_peer_attach(struct cdp_soc_t *soc_hdl, uint8_t vdev_id,
 	peer->rssi_dbm = HTT_RSSI_INVALID;
 #endif
 	if ((QDF_GLOBAL_MONITOR_MODE == cds_get_conparam()) &&
+	    vdev->opmode == wlan_op_mode_monitor &&
 	    !pdev->self_peer) {
 		pdev->self_peer = peer;
 		/*
@@ -5745,8 +5749,8 @@ uint8_t ol_txrx_get_mon_vdev_from_pdev(struct cdp_soc_t *soc_hdl,
 	struct ol_txrx_soc_t *soc = (struct ol_txrx_soc_t *)soc_hdl;
 	ol_txrx_pdev_handle pdev = ol_txrx_get_pdev_from_pdev_id(soc, pdev_id);
 
-	if (qdf_unlikely(!pdev))
-		return -EINVAL;
+	if (qdf_unlikely(!pdev || !pdev->monitor_vdev))
+		return CDP_INVALID_VDEV_ID;
 
 	return pdev->monitor_vdev->vdev_id;
 }
