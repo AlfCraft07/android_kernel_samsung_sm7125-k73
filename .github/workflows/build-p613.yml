@@ -43,6 +43,28 @@ jobs:
           # Fix Linux 6.13+/7.3 out-of-tree (O=out) Kbuild where $(src) already includes $(srctree) ("../drivers/kernelsu")
           sed -i 's|KSU_KERNEL_DIR := \$(srctree)/\$(src)|KSU_KERNEL_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))|' KernelSU/kernel/Kbuild
           grep -q 'KSU_KERNEL_DIR := \$(patsubst' KernelSU/kernel/Kbuild
+          # Support Linux 6.15+/7.3 AVTAB_XPERMS_NLMSG for netlink_*_socket allowxperm rules
+          python3 -c '
+          p = "KernelSU/kernel/selinux/sepolicy.c"
+          s = open(p).read()
+          old_sig = "static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,\n                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert)"
+          new_sig = "static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,\n                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert, bool is_nlmsg)"
+          assert s.count(old_sig) == 2, f"expected 2 add_xperm_rule_raw signatures, got {s.count(old_sig)}"
+          s = s.replace(old_sig, new_sig)
+          s = s.replace("add_xperm_rule_raw(db, type, tgt, cls, low, high, effect, invert);", "add_xperm_rule_raw(db, type, tgt, cls, low, high, effect, invert, is_nlmsg);")
+          s = s.replace("add_xperm_rule_raw(db, src, type, cls, low, high, effect, invert);", "add_xperm_rule_raw(db, src, type, cls, low, high, effect, invert, is_nlmsg);")
+          s = s.replace("add_xperm_rule_raw(db, src, tgt, (struct class_datum *)(node->datum), low, high, effect, invert);", "add_xperm_rule_raw(db, src, tgt, (struct class_datum *)(node->datum), low, high, effect, invert, is_nlmsg);")
+          old_spec = "        if (ioctl_driver(low) != ioctl_driver(high)) {"
+          new_spec = "#ifdef AVTAB_XPERMS_NLMSG\n        if (is_nlmsg) {\n            xperms.specified = AVTAB_XPERMS_NLMSG;\n            xperms.driver = ioctl_driver(low);\n        } else\n#endif\n        if (ioctl_driver(low) != ioctl_driver(high)) {"
+          assert old_spec in s, "ioctl_driver check not found"
+          s = s.replace(old_spec, new_spec, 1)
+          old_call = "    add_xperm_rule_raw(db, src, tgt, cls, low, high, effect, invert);"
+          new_call = "    add_xperm_rule_raw(db, src, tgt, cls, low, high, effect, invert, c && strncmp(c, \"netlink_\", 8) == 0);"
+          assert old_call in s, "add_xperm_rule_raw call not found"
+          s = s.replace(old_call, new_call, 1)
+          open(p, "w").write(s)
+          print("Patched KernelSU sepolicy.c for AVTAB_XPERMS_NLMSG")
+          '
           ln -sf ../KernelSU/kernel drivers/kernelsu
           grep -q 'kernelsu' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
           grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
@@ -82,6 +104,8 @@ jobs:
             'CONFIG_QCOM_Q6V5_PAS=y' \
             'CONFIG_ICNSS2=y' \
             'CONFIG_QCA_CLD_WLAN=y' \
+            'CONFIG_MAC80211=y' \
+            'CONFIG_ANDROID_WONDER=y' \
             'CONFIG_BT_QCA=y' \
             'CONFIG_SND_DYNAMIC_MINORS=y' \
             'CONFIG_QCOM_CAF_AUDIO=y' \
@@ -120,6 +144,7 @@ jobs:
             drivers/gpu/msm/ \
             drivers/media/platform/qcom/camx/ \
             drivers/net/wireless/cnss_platform/ \
+            drivers/android/wonder/ \
             drivers/staging/qcacld-3.0/ \
             drivers/gpu/drm/msm/msm_drv.o \
             drivers/firmware/qcom/qcom_tzmem.o \
