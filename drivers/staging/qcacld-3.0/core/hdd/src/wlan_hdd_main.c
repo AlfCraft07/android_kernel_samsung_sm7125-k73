@@ -112,6 +112,7 @@
 #include "epping_main.h"
 #include "wlan_hdd_data_stall_detection.h"
 #include "wlan_hdd_mpta_helper.h"
+#include "wlan_hdd_wondertap.h"
 
 #include <wlan_hdd_ipa.h>
 #include "hif.h"
@@ -7515,7 +7516,8 @@ hdd_alloc_station_adapter(struct hdd_context *hdd_ctx, tSirMacAddr mac_addr,
 		if (ucfg_pkt_capture_get_mode(hdd_ctx->psoc) !=
 						PACKET_CAPTURE_MODE_DISABLE)
 			hdd_set_pktcapture_ops(adapter->dev);
-		if (ucfg_mlme_is_sta_mon_conc_supported(hdd_ctx->psoc) ||
+		if (!adapter->dev->netdev_ops ||
+		    ucfg_mlme_is_sta_mon_conc_supported(hdd_ctx->psoc) ||
 		    ucfg_dp_is_local_pkt_capture_enabled(hdd_ctx->psoc))
 			hdd_set_mon_ops(adapter->dev);
 	} else {
@@ -12609,6 +12611,8 @@ void hdd_wlan_exit(struct hdd_context *hdd_ctx)
 	struct wiphy *wiphy = hdd_ctx->wiphy;
 
 	hdd_enter();
+
+	wlan_hdd_wondertap_unregister();
 
 	ucfg_dp_wait_complete_tasks();
 	wlan_hdd_destroy_mib_stats_lock();
@@ -19129,6 +19133,10 @@ QDF_STATUS hdd_psoc_create_vdevs(struct hdd_context *hdd_ctx)
 	    !hdd_ctx->config->shutdown_bootskip)
 		hdd_psoc_idle_timer_start(hdd_ctx);
 
+	if (driver_mode != QDF_GLOBAL_FTM_MODE &&
+	    driver_mode != QDF_GLOBAL_EPPING_MODE)
+		wlan_hdd_wondertap_register(hdd_ctx);
+
 	return QDF_STATUS_SUCCESS;
 }
 
@@ -21715,6 +21723,112 @@ static int __hdd_driver_mode_change(struct hdd_context *hdd_ctx,
 
 	return 0;
 }
+
+#ifdef WLAN_FEATURE_WONDERTAP
+/**
+ * hdd_wondertap_switch_fw_mode() - Switch WCN3990 FW between MISSION and
+ * MONITOR modes transparently without unregistering wlan0 or other netdevs.
+ * @hdd_ctx: Pointer to the global HDD context
+ * @next_mode: Target global mode (QDF_GLOBAL_MONITOR_MODE or MISSION_MODE)
+ * @rtnl_held: True if caller already holds rtnl_lock
+ *
+ * Unlike __hdd_driver_mode_change(), this preserves all registered net_devices
+ * (wlan0/swlan0/p2p0/wifi-aware0) so Android WifiService/wificond never sees
+ * RTM_DELLINK or disables Wi-Fi. Existing mission adapters are stopped before
+ * FW shutdown and restarted via hdd_start_all_adapters() upon returning to
+ * QDF_GLOBAL_MISSION_MODE.
+ *
+ * Return: 0 on success, negative errno on failure
+ */
+int hdd_wondertap_switch_fw_mode(struct hdd_context *hdd_ctx,
+				 enum QDF_GLOBAL_MODE next_mode,
+				 bool rtnl_held)
+{
+	struct osif_psoc_sync *psoc_sync;
+	enum QDF_GLOBAL_MODE curr_mode;
+	struct bbm_params param = {0};
+	int errno;
+
+	errno = wlan_hdd_validate_context(hdd_ctx);
+	if (errno)
+		return errno;
+
+	if (!is_con_mode_valid(next_mode))
+		return -EINVAL;
+
+	curr_mode = hdd_get_conparam();
+	if (curr_mode == next_mode)
+		return 0;
+
+	errno = osif_psoc_sync_trans_start_wait(hdd_ctx->parent_dev,
+						&psoc_sync);
+	if (errno) {
+		hdd_err("wondertap: psoc sync trans start failed: %d", errno);
+		return errno;
+	}
+	osif_psoc_sync_wait_for_ops(psoc_sync);
+
+	hdd_info("wondertap: seamless FW mode switch %d -> %d (rtnl=%d)",
+		 curr_mode, next_mode, rtnl_held ? 1 : 0);
+
+	hdd_psoc_idle_timer_stop(hdd_ctx);
+
+	if (hdd_ctx->driver_status != DRIVER_MODULES_CLOSED) {
+		if (curr_mode == QDF_GLOBAL_MONITOR_MODE)
+			qdf_wake_lock_release(&hdd_ctx->monitor_mode_wakelock,
+					      WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+		hdd_abort_mac_scan_all_adapters(hdd_ctx);
+		wlan_cfg80211_cleanup_scan_queue(hdd_ctx->pdev, NULL);
+		hdd_stop_all_adapters(hdd_ctx);
+
+		is_mode_change_psoc_idle_shutdown = true;
+		errno = pld_idle_shutdown(hdd_ctx->parent_dev,
+					  hdd_mode_change_psoc_idle_shutdown);
+		if (errno) {
+			is_mode_change_psoc_idle_shutdown = false;
+			hdd_err("wondertap: pld_idle_shutdown failed: %d",
+				errno);
+			goto out_sync;
+		}
+	}
+
+	hdd_set_conparam(next_mode);
+	pld_set_mode(next_mode);
+
+	qdf_event_reset(&hdd_ctx->regulatory_update_event);
+	qdf_mutex_acquire(&hdd_ctx->regulatory_status_lock);
+	hdd_ctx->is_regulatory_update_in_progress = true;
+	qdf_mutex_release(&hdd_ctx->regulatory_status_lock);
+
+	errno = pld_idle_restart(hdd_ctx->parent_dev,
+				 hdd_mode_change_psoc_idle_restart);
+	if (errno) {
+		hdd_err("wondertap: pld_idle_restart(%d) failed: %d",
+			next_mode, errno);
+		goto out_sync;
+	}
+
+	con_mode = next_mode;
+
+	if (next_mode == QDF_GLOBAL_MONITOR_MODE) {
+		qdf_wake_lock_acquire(&hdd_ctx->monitor_mode_wakelock,
+				      WIFI_POWER_EVENT_WAKELOCK_MONITOR_MODE);
+	} else if (next_mode == QDF_GLOBAL_MISSION_MODE) {
+		hdd_start_all_adapters(hdd_ctx, rtnl_held);
+		hdd_init_scan_reject_params(hdd_ctx);
+	}
+
+	param.policy = BBM_DRIVER_MODE_POLICY;
+	param.policy_info.driver_mode = con_mode;
+	ucfg_dp_bbm_apply_independent_policy(hdd_ctx->psoc, &param);
+
+	hdd_info("wondertap: seamless FW mode switch to %d succeeded", next_mode);
+
+out_sync:
+	osif_psoc_sync_trans_stop(psoc_sync);
+	return errno;
+}
+#endif
 
 static void hdd_pre_mode_change(enum QDF_GLOBAL_MODE mode)
 {

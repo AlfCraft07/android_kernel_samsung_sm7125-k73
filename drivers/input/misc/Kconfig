@@ -1023,4 +1023,15 @@ config INPUT_STPMIC1_ONKEY
 	  To compile this driver as a module, choose M here: the
 	  module will be called stpmic1_onkey.
 
+config HALL_IC
+	tristate "Samsung Hall IC magnetic cover sensor"
+	depends on OF && GPIOLIB
+	help
+	  Say Y here to enable support for Samsung Hall IC magnetic cover
+	  and S Pen attachment sensors (reporting SW_FLIP / SW_WACOM_HALL
+	  and /sys/class/sec/hall_ic/hall_detect).
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called hall_ic.
+
 endif

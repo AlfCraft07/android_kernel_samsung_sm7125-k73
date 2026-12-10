@@ -199,3 +199,5 @@ obj-y				+= resctrl/
 obj-$(CONFIG_DIBS)		+= dibs/
 obj-$(CONFIG_S390)		+= s390/
 obj-$(CONFIG_DRV_SAMSUNG)	+= samsung/
+obj-$(CONFIG_USE_MUIC)		+= muic/
+obj-$(CONFIG_BATTERY_SAMSUNG)	+= battery/

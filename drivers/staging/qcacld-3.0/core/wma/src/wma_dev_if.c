@@ -2920,9 +2920,11 @@ __wma_handle_vdev_stop_rsp(struct vdev_stop_response *resp_event)
 	if (!wma)
 		return QDF_STATUS_E_INVAL;
 
-	/* Ignore stop_response in Monitor mode */
-	if (cds_get_conparam() == QDF_GLOBAL_MONITOR_MODE)
-		return  QDF_STATUS_SUCCESS;
+	/* Ignore stop_response only for Monitor vdevs in global Monitor mode */
+	if (cds_get_conparam() == QDF_GLOBAL_MONITOR_MODE &&
+	    resp_event->vdev_id < wma->max_bssid &&
+	    wma->interfaces[resp_event->vdev_id].type == WMI_VDEV_TYPE_MONITOR)
+		return QDF_STATUS_SUCCESS;
 
 	iface = &wma->interfaces[resp_event->vdev_id];
 
