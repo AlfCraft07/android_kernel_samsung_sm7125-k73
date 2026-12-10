@@ -53,6 +53,7 @@
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0))
 #include <net/gro.h>
 #endif
+#include "wlan_hdd_wondertap.h"
 
 uint32_t wlan_dp_intf_get_pkt_type_bitmap_value(void *link_ctx)
 {
@@ -895,6 +896,8 @@ QDF_STATUS dp_mon_rx_packet_cbk(void *context, qdf_nbuf_t rxbuf)
 	nbuf =  rxbuf;
 	while (nbuf) {
 		nbuf_next = qdf_nbuf_next(nbuf);
+		if (unlikely(wlan_hdd_wondertap_is_active()))
+			wlan_hdd_wondertap_rx_mon_skb(nbuf);
 		qdf_nbuf_set_dev(nbuf, dp_intf->dev);
 
 		++stats->per_cpu[cpu_index].rx_packets;

@@ -56,7 +56,7 @@
 	gpio-keys {
 		compatible = "gpio-keys";
 
-		pinctrl-0 = <&key_vol_up_default>, <&hall_default>, <&hall_wacom_default>;
+		pinctrl-0 = <&key_vol_up_default>;
 		pinctrl-names = "default";
 
 		button-vol-up {
@@ -65,21 +65,22 @@
 			linux,code = <KEY_VOLUMEUP>;
 			debounce-interval = <15>;
 		};
+	};
 
-		event-hall-cover {
-			label = "Cover Hall Sensor";
+	hall_ic {
+		compatible = "hall_ic";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hall_default>, <&hall_wacom_default>;
+		hall_ic,debounce-interval = <50>;
+
+		hall {
+			event = <0x15>;
 			gpios = <&tlmm 93 GPIO_ACTIVE_LOW>;
-			linux,input-type = <EV_SW>;
-			linux,code = <SW_LID>;
-			debounce-interval = <50>;
 		};
 
-		event-hall-wacom {
-			label = "S Pen Hall Sensor";
+		hall_wacom {
+			event = <0x1e>;
 			gpios = <&pm6150_gpios 10 GPIO_ACTIVE_LOW>;
-			linux,input-type = <EV_SW>;
-			linux,code = <SW_PEN_INSERTED>;
-			debounce-interval = <50>;
 		};
 	};
 
@@ -515,25 +516,7 @@
 	};
 };
 
-&i2c4 {
-	status = "okay";
-	clock-frequency = <400000>;
-
-	sm5714-charger@49 {
-		compatible = "siliconmitus,sm5714-charger";
-		reg = <0x49>;
-
-		siliconmitus,enable-autostop;
-		siliconmitus,input-current-limit = <1500>;
-		siliconmitus,charging-current = <2000>;
-		siliconmitus,topoff-current = <225>;
-	};
-
-	sm5714-fg@71 {
-		compatible = "siliconmitus,sm5714-fg";
-		reg = <0x71>;
-	};
-};
+/* &i2c4 SM5714 MFD + &i2c11 SM5714 USBPD are configured in sm7125-samsung-gta4xlvewifi-battery.dtsi */
 
 &i2c7 {
 	status = "okay";
@@ -719,6 +702,12 @@
 	firmware-name = "qcom/sm7125/Samsung/gta4xlvewifi/adsp.mbn";
 
 	status = "okay";
+
+	glink-edge {
+		fastrpc {
+			qcom,rpc-latency-us = <611>;
+		};
+	};
 };
 
 &remoteproc_cdsp {
@@ -726,6 +715,12 @@
 	firmware-name = "qcom/sm7125/Samsung/gta4xlvewifi/cdsp.mbn";
 
 	status = "okay";
+
+	glink-edge {
+		fastrpc {
+			qcom,rpc-latency-us = <611>;
+		};
+	};
 };
 
 &remoteproc_mpss {
@@ -864,6 +859,7 @@
 
 		reset-gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
 		vddi-supply = <&vreg_l13a_1p8>;
+		panel = <&display_panel>;
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&ts_int_default>, <&ts_rst_default>;
@@ -1142,3 +1138,4 @@
 
 #include "sm7125-samsung-gta4xlvewifi-camera.dtsi"
 #include "sm7125-samsung-gta4xlvewifi-audio.dtsi"
+#include "sm7125-samsung-gta4xlvewifi-battery.dtsi"

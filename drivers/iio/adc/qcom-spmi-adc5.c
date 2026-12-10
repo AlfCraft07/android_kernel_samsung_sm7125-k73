@@ -443,6 +443,14 @@ static int adc_read_raw_common(struct iio_dev *indio_dev,
 	prop = &adc->chan_props[chan->address];
 
 	switch (mask) {
+	case IIO_CHAN_INFO_RAW:
+		ret = do_conv(adc, prop, chan,
+					&adc_code_volt, &adc_code_cur);
+		if (ret)
+			return ret;
+
+		*val = (int)adc_code_volt;
+		return IIO_VAL_INT;
 	case IIO_CHAN_INFO_PROCESSED:
 		ret = do_conv(adc, prop, chan,
 					&adc_code_volt, &adc_code_cur);
@@ -508,7 +516,7 @@ struct adc5_channels {
 
 #define ADC5_CHAN_TEMP(_dname, _pre, _scale)				\
 	ADC5_CHAN(_dname, IIO_TEMP,					\
-		BIT(IIO_CHAN_INFO_PROCESSED),				\
+		BIT(IIO_CHAN_INFO_PROCESSED) | BIT(IIO_CHAN_INFO_RAW),	\
 		_pre, _scale)						\
 
 #define ADC5_CHAN_VOLT(_dname, _pre, _scale)				\
@@ -555,6 +563,8 @@ static const struct adc5_channels adc5_chans_pmic[ADC5_MAX_CHANNEL] = {
 	[ADC5_GPIO1_100K_PU]	= ADC5_CHAN_TEMP("gpio1_100k_pu", 0,
 					SCALE_HW_CALIB_THERM_100K_PULLUP)
 	[ADC5_GPIO2_100K_PU]	= ADC5_CHAN_TEMP("gpio2_100k_pu", 0,
+					SCALE_HW_CALIB_THERM_100K_PULLUP)
+	[ADC5_GPIO3_100K_PU]	= ADC5_CHAN_TEMP("gpio3_100k_pu", 0,
 					SCALE_HW_CALIB_THERM_100K_PULLUP)
 	[ADC5_GPIO3_100K_PU]	= ADC5_CHAN_TEMP("gpio3_100k_pu", 0,
 					SCALE_HW_CALIB_THERM_100K_PULLUP)

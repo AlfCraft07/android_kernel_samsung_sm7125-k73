@@ -677,6 +677,19 @@ static QDF_STATUS target_if_vdev_mgr_delete_send(
 	target_if_wake_lock_timeout_acquire(psoc, DELETE_WAKELOCK);
 	target_if_acquire_vdev_cmd_rt_lock(vdev_rsp);
 
+	if (wlan_vdev_mlme_get_opmode(vdev) == QDF_MONITOR_MODE) {
+		/*
+		 * WCN3990 Helium firmware asserts (cmnos_thread.c:4005:A) when
+		 * sent WMI_VDEV_DELETE_CMDID for WMI_VDEV_TYPE_MONITOR.
+		 * Complete the delete response locally without sending WMI.
+		 */
+		target_if_release_vdev_cmd_rt_lock(psoc, vdev_id);
+		target_if_vdev_mgr_rsp_timer_stop(psoc, vdev_rsp,
+						  DELETE_RESPONSE_BIT);
+		target_if_vdev_mgr_delete_rsp_handler(psoc, vdev_id, rx_ops);
+		return QDF_STATUS_SUCCESS;
+	}
+
 	status = wmi_unified_vdev_delete_send(wmi_handle, param->vdev_id);
 	if (QDF_IS_STATUS_SUCCESS(status)) {
 		/*

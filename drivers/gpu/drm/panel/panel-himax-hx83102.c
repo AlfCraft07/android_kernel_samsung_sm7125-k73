@@ -19,6 +19,7 @@
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_of.h>
 #include <drm/drm_panel.h>
+#include <drm/panel_himax_hx83102.h>
 
 #include <video/mipi_display.h>
 
@@ -67,6 +68,8 @@ struct hx83102 {
 	struct regulator *avee;
 	struct regulator *avdd;
 	struct gpio_desc *enable_gpio;
+	bool keep_alive;
+	bool kept_alive;
 };
 
 struct hx83102_panel_desc {
@@ -1244,10 +1247,28 @@ static int hx83102_disable(struct drm_panel *panel)
 	return dsi_ctx.accum_err;
 }
 
+void hx83102_panel_set_keep_alive(struct drm_panel *panel, bool keep_alive)
+{
+	struct hx83102 *ctx;
+
+	if (!panel)
+		return;
+
+	ctx = panel_to_hx83102(panel);
+	ctx->keep_alive = keep_alive;
+}
+EXPORT_SYMBOL_GPL(hx83102_panel_set_keep_alive);
+
 static int hx83102_unprepare(struct drm_panel *panel)
 {
 	struct hx83102 *ctx = panel_to_hx83102(panel);
 
+	if (ctx->keep_alive) {
+		ctx->kept_alive = true;
+		return 0;
+	}
+
+	ctx->kept_alive = false;
 	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
 	usleep_range(1000, 2000);
 	regulator_disable(ctx->avee);
@@ -1263,24 +1284,29 @@ static int hx83102_prepare(struct drm_panel *panel)
 	struct hx83102 *ctx = panel_to_hx83102(panel);
 	struct mipi_dsi_device *dsi = ctx->dsi;
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
+	bool already_powered = ctx->kept_alive;
+
+	ctx->kept_alive = false;
 
 	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
 	usleep_range(1000, 1500);
 
-	dsi_ctx.accum_err = regulator_enable(ctx->pp1800);
-	if (dsi_ctx.accum_err)
-		return dsi_ctx.accum_err;
+	if (!already_powered) {
+		dsi_ctx.accum_err = regulator_enable(ctx->pp1800);
+		if (dsi_ctx.accum_err)
+			return dsi_ctx.accum_err;
 
-	usleep_range(3000, 5000);
+		usleep_range(3000, 5000);
 
-	dsi_ctx.accum_err = regulator_enable(ctx->avdd);
-	if (dsi_ctx.accum_err)
-		goto poweroff1v8;
-	dsi_ctx.accum_err = regulator_enable(ctx->avee);
-	if (dsi_ctx.accum_err)
-		goto poweroffavdd;
+		dsi_ctx.accum_err = regulator_enable(ctx->avdd);
+		if (dsi_ctx.accum_err)
+			goto poweroff1v8;
+		dsi_ctx.accum_err = regulator_enable(ctx->avee);
+		if (dsi_ctx.accum_err)
+			goto poweroffavdd;
 
-	usleep_range(10000, 11000);
+		usleep_range(10000, 11000);
+	}
 
 	mipi_dsi_dcs_nop_multi(&dsi_ctx);
 	if (dsi_ctx.accum_err)

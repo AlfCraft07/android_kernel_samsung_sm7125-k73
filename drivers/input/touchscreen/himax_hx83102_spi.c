@@ -7,9 +7,11 @@
  * identification and 80-byte Samsung event-stack support.
  */
 
+#include <linux/completion.h>
 #include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/gpio/consumer.h>
+#include <linux/hall_ic.h>
 #include <linux/input.h>
 #include <linux/input/mt.h>
 #include <linux/input/touchscreen.h>
@@ -18,9 +20,17 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
+#include <linux/pm_wakeup.h>
 #include <linux/regulator/consumer.h>
 #include <linux/spi/spi.h>
 #include <linux/unaligned.h>
+
+#include <drm/drm_panel.h>
+#include <drm/panel_himax_hx83102.h>
+
+#if IS_ENABLED(CONFIG_INPUT_SEC_CMD)
+#include "../sec_input/sec_cmd.h"
+#endif
 
 #define HX83102_MAX_POINTS			10
 #define HX83102_INVALID_COORD			0xffff
@@ -53,6 +63,19 @@
 #define HX83102_REG_TCON_RST			0x80020020
 #define HX83102E_REG_RAW_OUT_SEL		0x100072ec
 #define HX83102_REG_SORTING_MODE_EN		0x10007f04
+#define HX83102_REG_SMWP_ENABLE			0x10007f10
+
+#define HX83102_SMWP_ENABLE_VAL			0xa55aa55a
+#define HX83102_SMWP_DISABLE_VAL		0x00000000
+#define HX83102_SMWP_RETRY_TIMES		5
+#define HX83102_SMWP_ID_LEN			4
+#define HX83102_SMWP_HDR_LEN			4
+#define HX83102_SMWP_DOUBLE_TAP_ID		0x80
+#define HX83102_SMWP_HDR_ID1			0xcc
+#define HX83102_SMWP_HDR_ID2			0x44
+#define HX83102_SMWP_EVENT_LEN			128
+
+#define HX83102_INPUT_FEATURE_AOT		BIT(0)
 
 #define HX83102_FW_STOP_CMD			0x000000a5
 #define HX83102_FW_STOP_ACK			0x87
@@ -85,7 +108,22 @@ struct hx83102_spi_ts {
 	struct input_dev *input_dev;
 	struct gpio_desc *gpiod_rst;
 	struct touchscreen_properties props;
+	struct drm_panel_follower panel_follower;
+	struct completion resume_done;
 	struct mutex spi_lock;
+	struct mutex state_lock;
+#if IS_ENABLED(CONFIG_INPUT_SEC_CMD)
+	struct sec_cmd_data sec;
+	bool sec_cmd_registered;
+#endif
+	bool aot_enabled;
+	bool cover_closed;
+	bool display_off;
+	bool in_lpwg;
+	bool wakeup_sent;
+	bool irq_disabled;
+	bool irq_wake_enabled;
+	bool pm_irq_disabled;
 	u8 tx_buf[16] ____cacheline_aligned;
 	u8 rx_buf[HX83102_MAX_XFER_LEN] ____cacheline_aligned;
 };
@@ -396,12 +434,123 @@ static bool hx83102_verify_checksum(const u8 *buf, bool *has_sec_extra)
 	return false;
 }
 
+static int hx83102_set_smwp_enable(struct hx83102_spi_ts *ts, bool enable)
+{
+	u32 target = enable ? HX83102_SMWP_ENABLE_VAL : HX83102_SMWP_DISABLE_VAL;
+	u8 read_buf[4] = { };
+	u32 read_val = 0;
+	int i, ret;
+
+	for (i = 0; i < HX83102_SMWP_RETRY_TIMES; i++) {
+		ret = hx83102_ahb_write32(ts, HX83102_REG_SMWP_ENABLE, target);
+		if (ret)
+			return ret;
+
+		ret = hx83102_ahb_read(ts, HX83102_REG_SMWP_ENABLE,
+				       read_buf, sizeof(read_buf));
+		if (ret)
+			return ret;
+
+		read_val = get_unaligned_le32(read_buf);
+		if (read_val == target) {
+			dev_info(&ts->spi->dev, "SMWP %s (0x%08x)\n",
+				 enable ? "enabled" : "disabled", read_val);
+			return 0;
+		}
+		usleep_range(5000, 6000);
+	}
+
+	dev_warn(&ts->spi->dev,
+		 "SMWP %s verify mismatch (got 0x%08x, expected 0x%08x)\n",
+		 enable ? "enable" : "disable", read_val, target);
+	return -EIO;
+}
+
+static void hx83102_release_all_touches(struct hx83102_spi_ts *ts)
+{
+	int i;
+
+	if (!ts->input_dev)
+		return;
+
+	for (i = 0; i < HX83102_MAX_POINTS; i++) {
+		input_mt_slot(ts->input_dev, i);
+		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, false);
+	}
+	input_mt_sync_frame(ts->input_dev);
+	input_sync(ts->input_dev);
+}
+
+static bool hx83102_handle_smwp_irq(struct hx83102_spi_ts *ts)
+{
+	u8 buf[HX83102_SMWP_EVENT_LEN];
+	u32 sum = 0;
+	int i, ret;
+
+	pm_wakeup_event(&ts->spi->dev, 1000);
+
+	if (!wait_for_completion_timeout(&ts->resume_done,
+					 msecs_to_jiffies(500))) {
+		dev_warn(&ts->spi->dev, "Timed out waiting for SPI resume in LPWG\n");
+		return true;
+	}
+
+	if (!READ_ONCE(ts->in_lpwg))
+		return true;
+
+	msleep(20);
+	hx83102_burst_enable(ts, false);
+
+	ret = hx83102_bus_read(ts, HX83102_AHB_ADDR_EVENT_STACK,
+			       buf, sizeof(buf));
+	if (ret) {
+		dev_err_ratelimited(&ts->spi->dev,
+				    "Failed to read SMWP event stack: %d\n", ret);
+		return true;
+	}
+
+	for (i = 0; i < HX83102_SMWP_ID_LEN + HX83102_SMWP_HDR_LEN; i++)
+		sum += buf[i];
+
+	if ((sum & 0xff) != 0) {
+		dev_dbg_ratelimited(&ts->spi->dev,
+				    "SMWP event checksum mismatch: %*ph\n",
+				    8, buf);
+		return true;
+	}
+
+	for (i = 0; i < HX83102_SMWP_ID_LEN; i++) {
+		if (buf[i] != HX83102_SMWP_DOUBLE_TAP_ID)
+			return true;
+	}
+
+	if (buf[HX83102_SMWP_ID_LEN] != HX83102_SMWP_HDR_ID1 ||
+	    buf[HX83102_SMWP_ID_LEN + 1] != HX83102_SMWP_HDR_ID2)
+		return true;
+
+	if (!ts->wakeup_sent) {
+		ts->wakeup_sent = true;
+		dev_info(&ts->spi->dev, "Double-tap wakeup detected\n");
+		input_report_key(ts->input_dev, KEY_WAKEUP, 1);
+		input_sync(ts->input_dev);
+		input_report_key(ts->input_dev, KEY_WAKEUP, 0);
+		input_sync(ts->input_dev);
+	}
+
+	return true;
+}
+
 static irqreturn_t hx83102_spi_irq_handler(int irq, void *dev_id)
 {
 	struct hx83102_spi_ts *ts = dev_id;
 	u8 buf[HX83102_EVENT_LEN];
 	bool has_sec_extra = false;
 	int num_points, i, ret;
+
+	if (READ_ONCE(ts->in_lpwg)) {
+		hx83102_handle_smwp_irq(ts);
+		return IRQ_HANDLED;
+	}
 
 	ret = hx83102_bus_read(ts, HX83102_AHB_ADDR_EVENT_STACK,
 			       buf, sizeof(buf));
@@ -471,10 +620,11 @@ static int hx83102_register_input(struct hx83102_spi_ts *ts)
 	if (!input)
 		return -ENOMEM;
 
-	input->name = "Himax HX83102E Touchscreen";
+	input->name = "sec_touchscreen";
 	input->id.bustype = BUS_SPI;
 	input->dev.parent = dev;
 
+	input_set_capability(input, EV_KEY, KEY_WAKEUP);
 	input_set_capability(input, EV_ABS, ABS_MT_POSITION_X);
 	input_set_capability(input, EV_ABS, ABS_MT_POSITION_Y);
 	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
@@ -500,6 +650,206 @@ static int hx83102_register_input(struct hx83102_spi_ts *ts)
 	return 0;
 }
 
+#if IS_ENABLED(CONFIG_INPUT_SEC_CMD)
+static void hx83102_cmd_aot_enable(void *dev_data)
+{
+	struct sec_cmd_data *sec = dev_data;
+	struct hx83102_spi_ts *ts = container_of(sec, struct hx83102_spi_ts, sec);
+	char buf[16];
+
+	sec_cmd_set_default_result(sec);
+
+	if (sec->cmd_param[0] == 0 || sec->cmd_param[0] == 1) {
+		mutex_lock(&ts->state_lock);
+		ts->aot_enabled = (sec->cmd_param[0] == 1);
+		mutex_unlock(&ts->state_lock);
+		sec->cmd_state = SEC_CMD_STATUS_OK;
+		snprintf(buf, sizeof(buf), "OK");
+		dev_info(&ts->spi->dev, "aot_enable=%d\n", ts->aot_enabled);
+	} else {
+		sec->cmd_state = SEC_CMD_STATUS_FAIL;
+		snprintf(buf, sizeof(buf), "NG");
+	}
+
+	sec_cmd_set_cmd_result(sec, buf, strnlen(buf, sizeof(buf)));
+	sec_cmd_set_cmd_exit(sec);
+}
+
+static void hx83102_cmd_clear_cover_mode(void *dev_data)
+{
+	struct sec_cmd_data *sec = dev_data;
+	struct hx83102_spi_ts *ts = container_of(sec, struct hx83102_spi_ts, sec);
+	char buf[16];
+
+	sec_cmd_set_default_result(sec);
+
+	mutex_lock(&ts->state_lock);
+	ts->cover_closed = (sec->cmd_param[0] == 1);
+	mutex_unlock(&ts->state_lock);
+
+	sec->cmd_state = SEC_CMD_STATUS_OK;
+	snprintf(buf, sizeof(buf), "OK");
+	sec_cmd_set_cmd_result(sec, buf, strnlen(buf, sizeof(buf)));
+	sec_cmd_set_cmd_exit(sec);
+}
+
+static void hx83102_cmd_not_support(void *dev_data)
+{
+	struct sec_cmd_data *sec = dev_data;
+	char buf[16];
+
+	sec_cmd_set_default_result(sec);
+	snprintf(buf, sizeof(buf), "NA");
+	sec_cmd_set_cmd_result(sec, buf, strnlen(buf, sizeof(buf)));
+	sec->cmd_state = SEC_CMD_STATUS_NOT_APPLICABLE;
+	sec_cmd_set_cmd_exit(sec);
+}
+
+static struct sec_cmd hx83102_sec_cmds[] = {
+	{ SEC_CMD("aot_enable", hx83102_cmd_aot_enable), },
+	{ SEC_CMD("clear_cover_mode", hx83102_cmd_clear_cover_mode), },
+	{ SEC_CMD("not_support_cmd", hx83102_cmd_not_support), },
+};
+
+static ssize_t support_feature_show(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%lu\n", HX83102_INPUT_FEATURE_AOT);
+}
+static DEVICE_ATTR_RO(support_feature);
+
+static void hx83102_sec_cmd_cleanup(void *data)
+{
+	struct hx83102_spi_ts *ts = data;
+
+	if (!ts->sec_cmd_registered)
+		return;
+
+	if (ts->sec.fac_dev) {
+		sysfs_remove_link(&ts->sec.fac_dev->kobj, "input");
+		device_remove_file(ts->sec.fac_dev, &dev_attr_support_feature);
+	}
+	sec_cmd_exit(&ts->sec, SEC_CLASS_DEVT_TSP);
+	ts->sec_cmd_registered = false;
+}
+
+static int hx83102_sec_cmd_register(struct hx83102_spi_ts *ts)
+{
+	int ret;
+
+	ret = sec_cmd_init(&ts->sec, hx83102_sec_cmds,
+			   ARRAY_SIZE(hx83102_sec_cmds), SEC_CLASS_DEVT_TSP);
+	if (ret < 0)
+		return ret;
+
+	ts->sec_cmd_registered = true;
+
+	ret = devm_add_action_or_reset(&ts->spi->dev, hx83102_sec_cmd_cleanup, ts);
+	if (ret)
+		return ret;
+
+	ret = device_create_file(ts->sec.fac_dev, &dev_attr_support_feature);
+	if (ret)
+		dev_warn(&ts->spi->dev,
+			 "Failed to create support_feature sysfs: %d\n", ret);
+
+	ret = sysfs_create_link(&ts->sec.fac_dev->kobj,
+				&ts->input_dev->dev.kobj, "input");
+	if (ret)
+		dev_warn(&ts->spi->dev,
+			 "Failed to create /sys/class/sec/tsp/input link: %d\n",
+			 ret);
+
+	return 0;
+}
+#endif
+
+static int hx83102_panel_disabling(struct drm_panel_follower *follower)
+{
+	struct hx83102_spi_ts *ts = container_of(follower,
+						 struct hx83102_spi_ts,
+						 panel_follower);
+	bool want_lpwg;
+
+	mutex_lock(&ts->state_lock);
+
+	if (ts->display_off) {
+		mutex_unlock(&ts->state_lock);
+		return 0;
+	}
+
+	want_lpwg = ts->aot_enabled && !ts->cover_closed &&
+		    !hall_ic_is_cover_closed();
+
+	/* Quiesce IRQ while programming SMWP register over AHB */
+	if (!ts->irq_disabled) {
+		disable_irq(ts->spi->irq);
+		ts->irq_disabled = true;
+	}
+
+	hx83102_release_all_touches(ts);
+
+	if (want_lpwg && hx83102_set_smwp_enable(ts, true) == 0) {
+		WRITE_ONCE(ts->in_lpwg, true);
+		ts->wakeup_sent = false;
+		hx83102_panel_set_keep_alive(follower->panel, true);
+		enable_irq(ts->spi->irq);
+		ts->irq_disabled = false;
+		if (!ts->irq_wake_enabled) {
+			enable_irq_wake(ts->spi->irq);
+			ts->irq_wake_enabled = true;
+		}
+	} else {
+		hx83102_set_smwp_enable(ts, false);
+		WRITE_ONCE(ts->in_lpwg, false);
+		hx83102_panel_set_keep_alive(follower->panel, false);
+		/* Keep IRQ disabled while display & TDDI are powered down */
+	}
+
+	ts->display_off = true;
+	mutex_unlock(&ts->state_lock);
+	return 0;
+}
+
+static int hx83102_panel_prepared(struct drm_panel_follower *follower)
+{
+	struct hx83102_spi_ts *ts = container_of(follower,
+						 struct hx83102_spi_ts,
+						 panel_follower);
+
+	mutex_lock(&ts->state_lock);
+
+	if (!ts->display_off) {
+		mutex_unlock(&ts->state_lock);
+		return 0;
+	}
+
+	hx83102_panel_set_keep_alive(follower->panel, false);
+
+	if (ts->irq_wake_enabled) {
+		disable_irq_wake(ts->spi->irq);
+		ts->irq_wake_enabled = false;
+	}
+
+	WRITE_ONCE(ts->in_lpwg, false);
+	ts->wakeup_sent = false;
+	ts->display_off = false;
+	hx83102_release_all_touches(ts);
+
+	if (ts->irq_disabled) {
+		enable_irq(ts->spi->irq);
+		ts->irq_disabled = false;
+	}
+
+	mutex_unlock(&ts->state_lock);
+	return 0;
+}
+
+static const struct drm_panel_follower_funcs hx83102_panel_follower_funcs = {
+	.panel_disabling = hx83102_panel_disabling,
+	.panel_prepared = hx83102_panel_prepared,
+};
+
 static int hx83102_spi_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -509,12 +859,27 @@ static int hx83102_spi_probe(struct spi_device *spi)
 	if (spi->irq <= 0)
 		return dev_err_probe(dev, -EINVAL, "Missing touch IRQ\n");
 
+	if (drm_is_panel_follower(dev)) {
+		struct device_node *panel_np = of_parse_phandle(dev->of_node, "panel", 0);
+
+		if (panel_np) {
+			struct drm_panel *panel = of_drm_find_panel(panel_np);
+
+			of_node_put(panel_np);
+			if (IS_ERR(panel))
+				return PTR_ERR(panel);
+		}
+	}
+
 	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
 	if (!ts)
 		return -ENOMEM;
 
 	ts->spi = spi;
 	mutex_init(&ts->spi_lock);
+	mutex_init(&ts->state_lock);
+	init_completion(&ts->resume_done);
+	complete_all(&ts->resume_done);
 	spi_set_drvdata(spi, ts);
 
 	spi->bits_per_word = 8;
@@ -544,12 +909,28 @@ static int hx83102_spi_probe(struct spi_device *spi)
 	if (ret)
 		return dev_err_probe(dev, ret, "Failed to register input device\n");
 
+	device_init_wakeup(dev, true);
+
 	ret = devm_request_threaded_irq(dev, spi->irq, NULL,
 					hx83102_spi_irq_handler,
 					IRQF_ONESHOT, dev_name(dev), ts);
 	if (ret)
 		return dev_err_probe(dev, ret, "Failed to request IRQ %d\n",
 				     spi->irq);
+
+#if IS_ENABLED(CONFIG_INPUT_SEC_CMD)
+	ret = hx83102_sec_cmd_register(ts);
+	if (ret)
+		dev_warn(dev, "Failed to register /sys/class/sec/tsp: %d\n", ret);
+#endif
+
+	if (drm_is_panel_follower(dev)) {
+		ts->panel_follower.funcs = &hx83102_panel_follower_funcs;
+		ret = devm_drm_panel_add_follower(dev, &ts->panel_follower);
+		if (ret)
+			return dev_err_probe(dev, ret,
+					     "Failed to register panel follower\n");
+	}
 
 	return 0;
 }
@@ -558,7 +939,13 @@ static int hx83102_spi_suspend(struct device *dev)
 {
 	struct hx83102_spi_ts *ts = dev_get_drvdata(dev);
 
-	disable_irq(ts->spi->irq);
+	mutex_lock(&ts->state_lock);
+	reinit_completion(&ts->resume_done);
+	if (!ts->in_lpwg && !ts->irq_disabled) {
+		disable_irq(ts->spi->irq);
+		ts->pm_irq_disabled = true;
+	}
+	mutex_unlock(&ts->state_lock);
 	return 0;
 }
 
@@ -566,7 +953,13 @@ static int hx83102_spi_resume(struct device *dev)
 {
 	struct hx83102_spi_ts *ts = dev_get_drvdata(dev);
 
-	enable_irq(ts->spi->irq);
+	complete_all(&ts->resume_done);
+	mutex_lock(&ts->state_lock);
+	if (ts->pm_irq_disabled) {
+		enable_irq(ts->spi->irq);
+		ts->pm_irq_disabled = false;
+	}
+	mutex_unlock(&ts->state_lock);
 	return 0;
 }
 

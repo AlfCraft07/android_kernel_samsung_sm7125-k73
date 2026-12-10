@@ -1,0 +1,6 @@
+menu "Samsung MUIC Support"
+
+source "drivers/muic/common/Kconfig"
+source "drivers/muic/sm/sm5714/Kconfig"
+
+endmenu

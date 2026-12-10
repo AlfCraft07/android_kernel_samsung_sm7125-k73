@@ -43,6 +43,28 @@ jobs:
           # Fix Linux 6.13+/7.3 out-of-tree (O=out) Kbuild where $(src) already includes $(srctree) ("../drivers/kernelsu")
           sed -i 's|KSU_KERNEL_DIR := \$(srctree)/\$(src)|KSU_KERNEL_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))|' KernelSU/kernel/Kbuild
           grep -q 'KSU_KERNEL_DIR := \$(patsubst' KernelSU/kernel/Kbuild
+          # Support Linux 6.15+/7.3 AVTAB_XPERMS_NLMSG for netlink_*_socket allowxperm rules
+          python3 -c '
+          p = "KernelSU/kernel/selinux/sepolicy.c"
+          s = open(p).read()
+          old_sig = "static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,\n                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert)"
+          new_sig = "static void add_xperm_rule_raw(struct policydb *db, struct type_datum *src, struct type_datum *tgt,\n                               struct class_datum *cls, uint16_t low, uint16_t high, int effect, bool invert, bool is_nlmsg)"
+          assert s.count(old_sig) == 2, f"expected 2 add_xperm_rule_raw signatures, got {s.count(old_sig)}"
+          s = s.replace(old_sig, new_sig)
+          s = s.replace("add_xperm_rule_raw(db, type, tgt, cls, low, high, effect, invert);", "add_xperm_rule_raw(db, type, tgt, cls, low, high, effect, invert, is_nlmsg);")
+          s = s.replace("add_xperm_rule_raw(db, src, type, cls, low, high, effect, invert);", "add_xperm_rule_raw(db, src, type, cls, low, high, effect, invert, is_nlmsg);")
+          s = s.replace("add_xperm_rule_raw(db, src, tgt, (struct class_datum *)(node->datum), low, high, effect, invert);", "add_xperm_rule_raw(db, src, tgt, (struct class_datum *)(node->datum), low, high, effect, invert, is_nlmsg);")
+          old_spec = "        if (ioctl_driver(low) != ioctl_driver(high)) {"
+          new_spec = "#ifdef AVTAB_XPERMS_NLMSG\n        if (is_nlmsg) {\n            xperms.specified = AVTAB_XPERMS_NLMSG;\n            xperms.driver = ioctl_driver(low);\n        } else\n#endif\n        if (ioctl_driver(low) != ioctl_driver(high)) {"
+          assert old_spec in s, "ioctl_driver check not found"
+          s = s.replace(old_spec, new_spec, 1)
+          old_call = "    add_xperm_rule_raw(db, src, tgt, cls, low, high, effect, invert);"
+          new_call = "    add_xperm_rule_raw(db, src, tgt, cls, low, high, effect, invert, c && strncmp(c, \"netlink_\", 8) == 0);"
+          assert old_call in s, "add_xperm_rule_raw call not found"
+          s = s.replace(old_call, new_call, 1)
+          open(p, "w").write(s)
+          print("Patched KernelSU sepolicy.c for AVTAB_XPERMS_NLMSG")
+          '
           ln -sf ../KernelSU/kernel drivers/kernelsu
           grep -q 'kernelsu' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
           grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
@@ -80,14 +102,23 @@ jobs:
             'CONFIG_KSU=y' \
             'CONFIG_QCOM_SYSMON=y' \
             'CONFIG_QCOM_Q6V5_PAS=y' \
+            'CONFIG_QCOM_FASTRPC_CAF=y' \
             'CONFIG_ICNSS2=y' \
             'CONFIG_QCA_CLD_WLAN=y' \
+            'CONFIG_MAC80211=y' \
+            'CONFIG_ANDROID_WONDER=y' \
             'CONFIG_BT_QCA=y' \
             'CONFIG_SND_DYNAMIC_MINORS=y' \
             'CONFIG_QCOM_CAF_AUDIO=y' \
             'CONFIG_QCOM_KGSL=y' \
             'CONFIG_QCOM_KGSL_UPSTREAM=y' \
-            'CONFIG_SPECTRA_CAMERA=y'; do
+            'CONFIG_SPECTRA_CAMERA=y' \
+            'CONFIG_MFD_SM5714=y' \
+            'CONFIG_BATTERY_SAMSUNG=y' \
+            'CONFIG_SEC_CHARGER_SM5714=y' \
+            'CONFIG_FUELGAUGE_SM5714=y' \
+            'CONFIG_MUIC_SM5714=y' \
+            'CONFIG_PDIC_SM5714=y'; do
             if ! grep -qx "$opt" out/.config; then
               echo "MISSING REQUIRED CONFIG: $opt (actual: $(grep -E "^(# )?${opt%%=*}[= ]" out/.config || echo unset))"
               missing=1
@@ -110,10 +141,12 @@ jobs:
             qcom/sm7125-samsung-gta4xlvewifi.dtb \
             sound/soc/qcom/audio-kernel/ \
             drivers/net/ipa/ipa_main.o \
+            drivers/misc/fastrpc_caf/ \
             drivers/kernelsu/ \
             drivers/gpu/msm/ \
             drivers/media/platform/qcom/camx/ \
             drivers/net/wireless/cnss_platform/ \
+            drivers/android/wonder/ \
             drivers/staging/qcacld-3.0/ \
             drivers/gpu/drm/msm/msm_drv.o \
             drivers/firmware/qcom/qcom_tzmem.o \
@@ -121,8 +154,13 @@ jobs:
             drivers/gpu/drm/panel/panel-himax-hx83102.o \
             drivers/input/touchscreen/himax_hx83102_spi.o \
             drivers/regulator/isl98608-regulator.o \
-            drivers/power/supply/sm5714-charger.o \
-            drivers/power/supply/sm5714-fg.o 2>&1 | tee -a fastcheck.log
+            drivers/mfd/sm/sm5714/ \
+            drivers/usb/common/vbus_notifier/ \
+            drivers/usb/typec/common/ \
+            drivers/usb/typec/manager/ \
+            drivers/usb/typec/sm/sm5714/ \
+            drivers/muic/ \
+            drivers/battery/ 2>&1 | tee -a fastcheck.log
 
       - name: Build Image.gz, SM-P613 DTB, and Modules
         run: |
@@ -167,6 +205,65 @@ jobs:
           cp out/arch/arm64/boot/dts/qcom/sm7125-samsung-gta4xlvewifi.dtb dist/sm7125-samsung-gta4xlvewifi.dtb
           cp out/p613_effective.config dist/p613_effective.config
 
+          # Build clean matching 24 MiB AVB2-footered DTBO image (empty overlay with
+          # board-id 0x22 AND explicit /__fixups__ node required by Samsung ABL's libufdt)
+          cat > out/p613-dtbo.dts << 'EOF'
+          /dts-v1/;
+          /plugin/;
+
+          / {
+              qcom,board-id = <0x22 0x00>;
+
+              __fixups__ {
+              };
+          };
+          EOF
+          dtc -@ -I dts -O dtb -o out/p613-dtbo.dtb out/p613-dtbo.dts
+          python3 -c '
+          import hashlib, struct
+          dtb = open("out/p613-dtbo.dtb", "rb").read()
+          assert b"__fixups__" in dtb, "ERROR: DTBO missing /__fixups__ node required by Samsung ABL!"
+          hdr_size = 32
+          entry_size = 32
+          entry_off = hdr_size
+          dtb_off = hdr_size + entry_size
+          total_size = dtb_off + len(dtb)
+          hdr = struct.pack(">8I", 0xd7b7ab1e, total_size, hdr_size, entry_size, 1, entry_off, 4096, 0)
+          entry = struct.pack(">8I", len(dtb), dtb_off, 0x22, 0, 0, 0, 0, 0)
+          payload = hdr + entry + dtb
+          payload += b"\x00" * ((-len(payload)) % 4096)
+          assert len(payload) == 4096
+
+          # Append AVB2 unsigned SHA-256 hash footer matching 24 MiB dtbo partition
+          part_size = 25165824
+          part_name = b"dtbo"
+          salt = hashlib.sha256(b"p613-dtbo-7.3").digest()
+          digest = hashlib.sha256(salt + payload).digest()
+          hash_alg = b"sha256".ljust(32, b"\x00")
+          desc_raw = struct.pack("!Q32sLLLL60s", len(payload), hash_alg, len(part_name), len(salt), len(digest), 0, b"\x00" * 60) + part_name + salt + digest
+          desc_raw += b"\x00" * ((-len(desc_raw)) % 8)
+          desc = struct.pack("!QQ", 2, len(desc_raw)) + desc_raw
+          aux = desc + b"\x00" * ((-len(desc)) % 64)
+          vbmeta_hdr = struct.pack(
+              "!4s2L2QL2Q2Q2Q2Q2QQLL47sx80x",
+              b"AVB0", 1, 0,
+              0, len(aux),
+              0,
+              0, 0, 0, 0, 0, 0, 0, 0,
+              0, len(desc),
+              0, 0, 0,
+              b"avbtool 1.3.0"
+          )
+          vbmeta = vbmeta_hdr + aux
+          footer = struct.pack("!4s2LQQQ28x", b"AVBf", 1, 0, len(payload), len(payload), len(vbmeta))
+          with open("dist/dtbo.img", "wb") as f:
+              f.write(payload)
+              f.write(vbmeta)
+              f.write(b"\x00" * (part_size - len(payload) - len(vbmeta) - len(footer)))
+              f.write(footer)
+          print(f"DTBO: dtb={len(dtb)} bytes (__fixups__ ok), total_size={total_size}, avb_img={part_size} bytes")
+          '
+
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             INSTALL_MOD_PATH="$PWD/out/modules_install" \
             INSTALL_MOD_STRIP=1 \
@@ -178,6 +275,7 @@ jobs:
           rm -rf .git* README.md
           cp ../dist/Image.gz ./Image.gz
           cp ../dist/sm7125-samsung-gta4xlvewifi.dtb ./dtb
+          cp ../dist/dtbo.img ./dtbo.img
           cat > anykernel.sh << 'EOF'
           ### AnyKernel3 Ramdisk Mod Script
           properties() { '
@@ -200,6 +298,7 @@ jobs:
 
           split_boot;
           flash_boot;
+          flash_generic dtbo;
           EOF
           chmod +x anykernel.sh
           zip -r9 ../dist/p613-android18-7.3-$(date +%Y%m%d).zip .
