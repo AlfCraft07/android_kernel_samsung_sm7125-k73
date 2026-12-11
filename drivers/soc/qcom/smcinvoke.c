@@ -36,6 +36,17 @@
 
 #include "smcinvoke_object.h"
 #include <linux/qseecom_kernel.h>
+#include <asm/cacheflush.h>
+
+static inline void dmac_flush_range(const void *start, const void *end)
+{
+	dcache_clean_inval_poc((unsigned long)start, (unsigned long)end);
+}
+
+static inline void dmac_inv_range(const void *start, const void *end)
+{
+	dcache_inval_poc((unsigned long)start, (unsigned long)end);
+}
 
 #define SMCINVOKE_DEV                   "smcinvoke"
 #define SMCINVOKE_TZ_ROOT_OBJ           1
@@ -190,7 +201,7 @@ struct smcinvoke_msg_hdr {
 struct smcinvoke_tzcb_req {
 	int32_t result;
 	struct smcinvoke_msg_hdr hdr;
-	union smcinvoke_tz_args args[0];
+	union smcinvoke_tz_args args[];
 };
 
 struct smcinvoke_file_data {
@@ -923,7 +934,7 @@ static void process_tzcb_req(void *buf, size_t buf_len, struct file **arr_filp)
 	struct smcinvoke_server_info *srvr_info = NULL;
 
 	if (buf_len < sizeof(struct smcinvoke_tzcb_req)) {
-		pr_err("smaller buffer length : %u\n", buf_len);
+		pr_err("smaller buffer length : %zu\n", buf_len);
 		return;
 	}
 
@@ -1145,7 +1156,15 @@ static int prepare_send_scm_msg(const uint8_t *in_buf, size_t in_buf_len,
 		/* process listener request */
 		if (desc.ret[0] == QSEOS_RESULT_INCOMPLETE ||
 		    desc.ret[0] == QSEOS_RESULT_BLOCKED_ON_LISTENER) {
-			ret = qseecom_process_listener_from_smcinvoke(&desc);
+			uint32_t lsnr_result = (uint32_t)desc.ret[1];
+			u64 lsnr_resp_type = desc.ret[0];
+			unsigned int lsnr_data = (unsigned int)desc.ret[2];
+
+			ret = qseecom_process_listener_from_smcinvoke(
+					&lsnr_result, &lsnr_resp_type, &lsnr_data);
+			desc.ret[1] = lsnr_result;
+			desc.ret[0] = lsnr_resp_type;
+			desc.ret[2] = lsnr_data;
 			req->result = (int32_t)desc.ret[1];
 			if (!req->result) {
 				dmac_inv_range(in_buf, in_buf + in_buf_len);
@@ -1921,7 +1940,7 @@ static int smcinvoke_probe(struct platform_device *pdev)
 		pr_err("chrdev_region failed %d for %s\n", rc, SMCINVOKE_DEV);
 		return rc;
 	}
-	driver_class = class_create(THIS_MODULE, SMCINVOKE_DEV);
+	driver_class = class_create(SMCINVOKE_DEV);
 	if (IS_ERR(driver_class)) {
 		rc = -ENOMEM;
 		pr_err("class_create failed %d\n", rc);
@@ -1957,7 +1976,7 @@ exit_unreg_chrdev_region:
 	return rc;
 }
 
-static int smcinvoke_remove(struct platform_device *pdev)
+static void smcinvoke_remove(struct platform_device *pdev)
 {
 	int count = 1;
 
@@ -1965,7 +1984,6 @@ static int smcinvoke_remove(struct platform_device *pdev)
 	device_destroy(driver_class, smcinvoke_device_no);
 	class_destroy(driver_class);
 	unregister_chrdev_region(smcinvoke_device_no, count);
-	return 0;
 }
 
 static int __maybe_unused smcinvoke_suspend(struct platform_device *pdev,
