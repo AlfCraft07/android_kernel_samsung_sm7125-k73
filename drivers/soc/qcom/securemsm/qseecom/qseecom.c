@@ -22,7 +22,6 @@
 #include <linux/mutex.h>
 #include <linux/io.h>
 #include <linux/dma-buf.h>
-#include <linux/msm_ion.h>
 #include <linux/types.h>
 #include <linux/clk.h>
 #include <linux/elf.h>
@@ -47,7 +46,9 @@
 #include <linux/version.h>
 #include "linux/qseecom_api.h"
 #if IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
+#if IS_ENABLED(CONFIG_QTI_CRYPTO_FDE)
 #include <linux/crypto-qti-common.h>
+#endif
 #else
 #include "ice.h"
 #endif

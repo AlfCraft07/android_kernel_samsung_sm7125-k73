@@ -35,7 +35,7 @@
 #include <soc/qcom/qseecomi.h>
 
 #include "smcinvoke_object.h"
-#include "../../misc/qseecom_kernel.h"
+#include <linux/qseecom_kernel.h>
 
 #define SMCINVOKE_DEV                   "smcinvoke"
 #define SMCINVOKE_TZ_ROOT_OBJ           1
