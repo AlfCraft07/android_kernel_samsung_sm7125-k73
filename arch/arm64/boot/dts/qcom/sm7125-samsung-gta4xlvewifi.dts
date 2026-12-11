@@ -149,9 +149,18 @@
 			no-map;
 		};
 
-		qseecom_region: memory@9e000000 {
-			reg = <0x0 0x9e000000 0x0 0x2000000>;
+		qseecom_mem: qseecom_region@9e000000 {
+			compatible = "shared-dma-pool";
 			no-map;
+			reg = <0 0x9e000000 0 0x1400000>;
+		};
+
+		qseecom_ta_mem: qseecom_ta_region {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0 0x00000000 0 0xffffffff>;
+			reusable;
+			alignment = <0 0x400000>;
+			size = <0 0x1000000>;
 		};
 
 		pstore_mem: ramoops@b4600000 {
@@ -173,6 +182,39 @@
 
 			qcom,client-id = <1>;
 			qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>;
+		};
+	};
+
+	{
+		qcom_seecom: qseecom@82200000 {
+			compatible = "qcom,qseecom";
+			reg = <0x0 0x82200000 0x0 0x2200000>;
+			reg-names = "secapp-region";
+			memory-region = <&qseecom_mem>;
+			qcom,hlos-num-ce-hw-instances = <1>;
+			qcom,hlos-ce-hw-instance = <0>;
+			qcom,qsee-ce-hw-instance = <0>;
+			qcom,disk-encrypt-pipe-pair = <2>;
+			qcom,support-fde;
+			qcom,no-clock-support;
+			qcom,fde-key-size;
+			qcom,appsbl-qseecom-support;
+			qcom,commonlib64-loaded-by-uefi;
+			qcom,qsee-reentrancy-support = <2>;
+		};
+
+		qcom_smcinvoke: smcinvoke@82200000 {
+			compatible = "qcom,smcinvoke";
+			reg = <0x0 0x82200000 0x0 0x2200000>;
+			reg-names = "secapp-region";
+		};
+
+		qcom_tzlog: tz-log@146aa720 {
+			compatible = "qcom,tz-log";
+			reg = <0x146aa720 0x3000>;
+			qcom,hyplog-enabled;
+			hyplog-address-offset = <0x410>;
+			hyplog-size-offset = <0x414>;
 		};
 	};
 

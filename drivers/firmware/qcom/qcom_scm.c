@@ -2156,6 +2156,34 @@ static int qcom_scm_qseecom_call(const struct qcom_scm_desc *desc,
 	return 0;
 }
 
+#include <soc/qcom/qseecom_scm.h>
+
+int qcom_scm_qseecom_call_legacy(u32 smc_id, struct qseecom_scm_desc *desc, bool retry)
+{
+	struct qcom_scm_desc scm_desc = {
+		.svc = (smc_id >> 8) & 0xff,
+		.cmd = smc_id & 0xff,
+		.arginfo = desc->arginfo,
+		.owner = ARM_SMCCC_OWNER_NUM(smc_id),
+	};
+	struct qcom_scm_qseecom_resp res = {};
+	int status, i;
+
+	for (i = 0; i < ARRAY_SIZE(scm_desc.args) && i < ARRAY_SIZE(desc->args); i++)
+		scm_desc.args[i] = desc->args[i];
+
+	mutex_lock(&qcom_scm_qseecom_call_lock);
+	status = __qcom_scm_qseecom_call(&scm_desc, &res);
+	mutex_unlock(&qcom_scm_qseecom_call_lock);
+
+	desc->ret[0] = res.result;
+	desc->ret[1] = res.resp_type;
+	desc->ret[2] = res.data;
+
+	return status;
+}
+EXPORT_SYMBOL_GPL(qcom_scm_qseecom_call_legacy);
+
 /**
  * qcom_scm_qseecom_get_version() - Query the QSEECOM version.
  * @version: Pointer where the QSEECOM version will be stored.

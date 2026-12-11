@@ -1,0 +1,11 @@
+config QSEECOM
+	tristate "Qualcomm Secure Execution Environment Communicator (QSEECOM)"
+	depends on ARM64 && HAVE_ARM_SMCCC && DMA_SHARED_BUFFER && QCOM_SCM
+	help
+	  QSEECOM driver for /dev/qseecom TrustZone communication.
+
+config QCOM_SMCINVOKE
+	tristate "Qualcomm SMCInvoke driver"
+	depends on ARM64 && HAVE_ARM_SMCCC && DMA_SHARED_BUFFER && QCOM_SCM
+	help
+	  SMCInvoke driver for /dev/smcinvoke TrustZone communication.
