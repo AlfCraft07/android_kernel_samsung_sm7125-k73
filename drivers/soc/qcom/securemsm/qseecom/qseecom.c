@@ -31,6 +31,7 @@
 #include <linux/regulator/consumer.h>
 #include <linux/dma-mapping.h>
 #include <soc/qcom/qseecom_scm.h>
+#define qcom_scm_qseecom_call qcom_scm_qseecom_call_legacy
 #include <soc/qcom/secure_buffer.h>
 #include <asm/cacheflush.h>
 #include <linux/delay.h>

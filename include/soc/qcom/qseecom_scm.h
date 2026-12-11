@@ -80,13 +80,17 @@ struct qseecom_scm_desc {
 
 #if IS_ENABLED(CONFIG_QCOM_SCM)
 
-int qcom_scm_qseecom_call(u32 cmd_id, struct qseecom_scm_desc *desc,
-			  bool retry);
+int qcom_scm_qseecom_call_legacy(u32 smc_id, struct qseecom_scm_desc *desc,
+				 bool retry);
 
 #else
 
-int qcom_scm_qseecom_call_legacy(u32 smc_id, struct qseecom_scm_desc *desc, bool retry);
-#define qcom_scm_qseecom_call qcom_scm_qseecom_call_legacy
+static inline int qcom_scm_qseecom_call_legacy(u32 smc_id,
+					       struct qseecom_scm_desc *desc,
+					       bool retry)
+{
+	return -ENODEV;
+}
 
 #endif
 #endif
