@@ -9,7 +9,7 @@
 #include <linux/types.h>
 #include <linux/ioctl.h>
 
-#include <linux/qseecom.h>
+#include "qseecom_api.h"
 
 /*
  * struct qseecom_register_listener_req_32bit -
