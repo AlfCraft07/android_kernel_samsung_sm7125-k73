@@ -327,3 +327,5 @@ config QCOM_UBWC_CONFIG
 	  (UBWC) engines across various IP blocks, which need to be initialized
 	  with coherent configuration data. This module functions as a single
 	  source of truth for that information.
+
+source "drivers/soc/qcom/securemsm/Kconfig"
