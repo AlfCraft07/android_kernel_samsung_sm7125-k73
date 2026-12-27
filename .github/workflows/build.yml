@@ -106,6 +106,7 @@ jobs:
             'CONFIG_BT_QCA=y' \
             'CONFIG_SND_DYNAMIC_MINORS=y' \
             'CONFIG_QCOM_CAF_AUDIO=y' \
+            'CONFIG_PM_DEVFREQ=y' \
             'CONFIG_QCOM_KGSL=y' \
             'CONFIG_QCOM_KGSL_UPSTREAM=y' \
             'CONFIG_SPECTRA_CAMERA=y' \
