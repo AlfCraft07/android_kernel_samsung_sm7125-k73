@@ -128,7 +128,7 @@ jobs:
           # Pre-install UAPI headers so KernelSU's Kbuild sees $(objtree)/usr/include/linux/unistd.h for preinit/runner.elf
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 headers
 
-      - name: Fast Check (P613 DTB, KernelSU & SM7125/P613 Drivers)
+      - name: Fast Check (DTB, KernelSU & SM7125 Drivers)
         run: |
           set -o pipefail
           export CCACHE_DIR="$HOME/.cache/ccache"
@@ -303,9 +303,9 @@ jobs:
           zip -r9 ../dist/legion-gta4xlveu-7.3-$(date +%Y%m%d).zip .
 
       - name: Upload Kernel Artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
-          archive: false
+          name: 7.3-legion-atoll-gta4xlveu
           path: dist/
 
       - name: Upload Build Logs
