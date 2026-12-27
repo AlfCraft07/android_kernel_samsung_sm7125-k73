@@ -1,4 +1,4 @@
-name: Build SM-P613 (gta4xlvewifi) Kernel (android18-7.3)
+name: Galaxy Tab S6 Lite 2022 Wi-Fi & LTE (SM-P613/SM-P619) Build
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build arm64 Kernel & DTB (SM-P613)
+    name: Build Kernel & DTB
     runs-on: ubuntu-24.04
 
     steps:
@@ -69,14 +69,10 @@ jobs:
           grep -q 'kernelsu' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
           grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-      - name: Configure Kernel (defconfig + sm7125.config + p613.config)
+      - name: Configure Kernel (sm7125_defconfig + gta4xlvewifi.config)
         run: |
           mkdir -p out
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 defconfig
-          scripts/kconfig/merge_config.sh -m -O out out/.config \
-            arch/arm64/configs/sm7125.config \
-            arch/arm64/configs/p613.config
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 sm7125_defconfig gta4xlvewifi.config
           cp out/.config out/p613_effective.config
           # Fail fast if critical Android / P613 / KernelSU options were silently dropped by Kconfig
           missing=0
@@ -110,6 +106,9 @@ jobs:
             'CONFIG_BT_QCA=y' \
             'CONFIG_SND_DYNAMIC_MINORS=y' \
             'CONFIG_QCOM_CAF_AUDIO=y' \
+            'CONFIG_MAILBOX=y' \
+            'CONFIG_QCOM_APCS_IPC=y' \
+            'CONFIG_PM_DEVFREQ=y' \
             'CONFIG_QCOM_KGSL=y' \
             'CONFIG_QCOM_KGSL_UPSTREAM=y' \
             'CONFIG_SPECTRA_CAMERA=y' \
@@ -129,7 +128,7 @@ jobs:
           # Pre-install UAPI headers so KernelSU's Kbuild sees $(objtree)/usr/include/linux/unistd.h for preinit/runner.elf
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 headers
 
-      - name: Fast Check (P613 DTB, KernelSU & SM7125/P613 Drivers)
+      - name: Fast Check (DTB, KernelSU & SM7125 Drivers)
         run: |
           set -o pipefail
           export CCACHE_DIR="$HOME/.cache/ccache"
@@ -162,7 +161,7 @@ jobs:
             drivers/muic/ \
             drivers/battery/ 2>&1 | tee -a fastcheck.log
 
-      - name: Build Image.gz, SM-P613 DTB, and Modules
+      - name: Build Image.gz, DTB, and Modules
         run: |
           set -o pipefail
           export CCACHE_DIR="$HOME/.cache/ccache"
@@ -270,7 +269,7 @@ jobs:
             modules_install
           tar -czf dist/modules.tar.gz -C out/modules_install .
 
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          git clone --depth=1 https://github.com/AlfCraft07/AnyKernel3.git anykernel
           cd anykernel
           rm -rf .git* README.md
           cp ../dist/Image.gz ./Image.gz
@@ -279,7 +278,7 @@ jobs:
           cat > anykernel.sh << 'EOF'
           ### AnyKernel3 Ramdisk Mod Script
           properties() { '
-          kernel.string=SM-P613 Mainline android18-7.3
+          kernel.string=Legion Kernel for atoll platform (android18-7.3) - Built for gta4xlveu (SM-P613/SM-P619)
           do.devicecheck=0
           do.modules=0
           do.systemless=1
@@ -301,12 +300,12 @@ jobs:
           flash_generic dtbo;
           EOF
           chmod +x anykernel.sh
-          zip -r9 ../dist/p613-android18-7.3-$(date +%Y%m%d).zip .
+          zip -r9 ../dist/legion-gta4xlveu-7.3-$(date +%Y%m%d).zip .
 
       - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: p613-android18-7.3-build
+          name: 7.3-legion-atoll-gta4xlveu
           path: dist/
 
       - name: Upload Build Logs
