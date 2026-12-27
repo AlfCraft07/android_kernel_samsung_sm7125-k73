@@ -108,6 +108,10 @@ jobs:
             'CONFIG_QCOM_CAF_AUDIO=y' \
             'CONFIG_MAILBOX=y' \
             'CONFIG_QCOM_APCS_IPC=y' \
+            'CONFIG_SCSI=y' \
+            'CONFIG_BLK_DEV_SD=y' \
+            'CONFIG_SCSI_UFS_QCOM=y' \
+            'CONFIG_THERMAL=y' \
             'CONFIG_PM_DEVFREQ=y' \
             'CONFIG_QCOM_KGSL=y' \
             'CONFIG_QCOM_KGSL_UPSTREAM=y' \
