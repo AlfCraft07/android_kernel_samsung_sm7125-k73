@@ -451,7 +451,6 @@
 		qcom,rx-port-mapping = <1 2 3 4 5>;
 	};
 };
-};
 
 &swr2 {
 	wcd_tx: wcd9380-tx@0,3 {
@@ -459,7 +458,6 @@
 		reg = <0 3>;
 		qcom,tx-port-mapping = <2 3 4 5>;
 	};
-};
 };
 
 &tlmm {
@@ -508,7 +506,6 @@
 		function = "gpio";
 		bias-disable;
 	};
-};
 };
 
 &venus {
