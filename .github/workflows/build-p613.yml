@@ -270,7 +270,7 @@ jobs:
             modules_install
           tar -czf dist/modules.tar.gz -C out/modules_install .
 
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          git clone --depth=1 https://github.com/AlfCraft07/AnyKernel3.git anykernel
           cd anykernel
           rm -rf .git* README.md
           cp ../dist/Image.gz ./Image.gz
